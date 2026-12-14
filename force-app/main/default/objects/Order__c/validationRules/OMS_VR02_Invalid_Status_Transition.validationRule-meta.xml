@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR02_Invalid_Status_Transition</fullName>
+    <active>true</active>
+    <description>REQ-OMS-03</description>
+    <errorConditionFormula>AND(
+  NOT(ISNEW()),
+  ISCHANGED(Status__c),
+  NOT(
+    OR(
+      AND(ISPICKVAL(PRIORVALUE(Status__c), 'Draft'),
+          OR(ISPICKVAL(Status__c, 'Confirmed'), ISPICKVAL(Status__c, 'Cancelled'))),
+      AND(ISPICKVAL(PRIORVALUE(Status__c), 'Confirmed'),
+          OR(ISPICKVAL(Status__c, 'Paid'), ISPICKVAL(Status__c, 'Cancelled'))),
+      AND(ISPICKVAL(PRIORVALUE(Status__c), 'Paid'), ISPICKVAL(Status__c, 'Completed'))
+    )
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR02] Invalid status change. Allowed: Draft→Confirmed/Cancelled, Confirmed→Paid/Cancelled, Paid→Completed.</errorMessage>
+</ValidationRule>

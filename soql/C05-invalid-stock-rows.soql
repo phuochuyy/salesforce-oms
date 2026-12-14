@@ -1,0 +1,2 @@
+-- C05 Stock rows must have a Product and non-negative quantity. Expected: 0 rows.
+SELECT Id, SKU__c, Quantity_On_Hand__c FROM Inventory__c WHERE Product__c = null OR Quantity_On_Hand__c < 0

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR03_Lock_Completed_Order</fullName>
+    <active>true</active>
+    <description>REQ-OMS-08</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(PRIORVALUE(Status__c), 'Completed'),
+  OR(ISCHANGED(Account__c), ISCHANGED(Contact__c), ISCHANGED(Order_Date__c),
+     ISCHANGED(Status__c), ISCHANGED(Cancel_Reason__c))
+)</errorConditionFormula>
+    <errorMessage>[OMS-VR03] Completed orders are locked: Account, Contact, Order Date, Status and Cancel Reason cannot change.</errorMessage>
+</ValidationRule>

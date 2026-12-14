@@ -1,0 +1,6 @@
+{
+  "records": [
+    {"attributes": {"type": "Contact", "referenceId": "ConAlpha"}, "LastName": "Nguyen (Alpha)", "Email": "alpha.buyer@example.com", "AccountId": "@AccAlpha"},
+    {"attributes": {"type": "Contact", "referenceId": "ConBeta"}, "LastName": "Tran (Beta)", "Email": "beta.buyer@example.com", "AccountId": "@AccBeta"}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "records": [
+    {"attributes": {"type": "Inventory__c", "referenceId": "InvLaptop"}, "Name": "Laptop 14 - Main WH", "SKU__c": "OMS-LAP-14", "Product__c": "@ProdLaptop", "Quantity_On_Hand__c": 50},
+    {"attributes": {"type": "Inventory__c", "referenceId": "InvMouse"}, "Name": "Wireless Mouse - Main WH", "SKU__c": "OMS-MOU-01", "Product__c": "@ProdMouse", "Quantity_On_Hand__c": 500},
+    {"attributes": {"type": "Inventory__c", "referenceId": "InvServer"}, "Name": "Rack Server - Main WH", "SKU__c": "OMS-SRV-01", "Product__c": "@ProdServer", "Quantity_On_Hand__c": 3},
+    {"attributes": {"type": "Inventory__c", "referenceId": "InvOut"}, "Name": "Out Of Stock - Main WH", "SKU__c": "OMS-OOS-01", "Product__c": "@ProdOut", "Quantity_On_Hand__c": 0}
+  ]
+}

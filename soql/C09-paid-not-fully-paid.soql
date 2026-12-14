@@ -1,0 +1,2 @@
+-- C09 Paid/Completed orders must be fully paid. Compared in the runner (formula across roll-ups).
+SELECT Id, Name, Status__c, Total_Amount__c, Paid_Amount__c FROM Order__c WHERE Status__c IN ('Paid', 'Completed')

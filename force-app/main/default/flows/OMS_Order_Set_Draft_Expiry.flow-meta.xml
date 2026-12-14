@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <assignments>
+        <name>Set_Draft_Expiry</name>
+        <label>Set Draft Expiry</label>
+        <locationX>176</locationX>
+        <locationY>287</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Draft_Expiry_Date__c</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>DraftExpiryDate</elementReference>
+            </value>
+        </assignmentItems>
+    </assignments>
+    <description>REQ-OMS-09: on create, when Draft Expiry Date is empty, set it to Order Date (or today) + 7 days.</description>
+    <environments>Default</environments>
+    <formulas>
+        <name>DraftExpiryDate</name>
+        <dataType>Date</dataType>
+        <expression>BLANKVALUE({!$Record.Order_Date__c}, TODAY()) + 7</expression>
+    </formulas>
+    <interviewLabel>OMS Order Set Draft Expiry {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>OMS Order Set Draft Expiry</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>OriginBuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Set_Draft_Expiry</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Draft_Expiry_Date__c</field>
+            <operator>IsNull</operator>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
+        </filters>
+        <object>Order__c</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

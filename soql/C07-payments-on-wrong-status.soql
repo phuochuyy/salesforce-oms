@@ -1,0 +1,2 @@
+-- C07 Payments only exist on orders that were confirmed. Expected: 0 rows.
+SELECT Id, Name, Order__r.Name, Order__r.Status__c FROM Payment__c WHERE Order__r.Status__c = 'Draft'

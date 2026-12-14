@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR13_Items_Locked_After_Draft</fullName>
+    <active>true</active>
+    <description>REQ-OMS-08</description>
+    <errorConditionFormula>NOT(ISPICKVAL(Order__r.Status__c, 'Draft'))</errorConditionFormula>
+    <errorMessage>[OMS-VR13] Items can only be added or changed while the order is in Draft.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,3 @@
+-- C06 High-value orders past Draft must have been approved. Expected: 0 rows.
+SELECT Id, Name, Status__c, Total_Amount__c, Approval_Status__c FROM Order__c
+WHERE Requires_Approval__c = true AND Status__c IN ('Confirmed', 'Paid', 'Completed') AND Approval_Status__c != 'Approved'

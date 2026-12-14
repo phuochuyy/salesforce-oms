@@ -1,0 +1,2 @@
+-- C02 Filtered roll-up check: Paid_Amount__c must equal SUM of Success payments.
+SELECT Id, Name, Paid_Amount__c, (SELECT Amount__c, Status__c FROM Payments__r) FROM Order__c

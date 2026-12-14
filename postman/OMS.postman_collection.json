@@ -1,0 +1,1801 @@
+{
+  "info": {
+    "name": "OMS - Salesforce Backend API Tests",
+    "description": "REST, Composite and Bulk API 2.0 tests for the Order Management System. Environment variables: instanceUrl, accessToken (see scripts/run-newman.sh).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "{{instanceUrl}}/services/data/v64.0"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Setup",
+      "item": [
+        {
+          "name": "SETUP-01 Get seed Accounts/Contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20Id%2C%20Name%2C%20%28SELECT%20Id%20FROM%20Contacts%29%20FROM%20Account%20WHERE%20Name%20LIKE%20%27OMS%20Test%20-%20%25%27%20ORDER%20BY%20Name"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SETUP-01: 2 seed accounts exist', () => pm.expect(pm.response.json().totalSize).to.eql(2));",
+                  "const r = pm.response.json().records;",
+                  "pm.collectionVariables.set('accAlpha', r[0].Id);",
+                  "pm.collectionVariables.set('conAlpha', r[0].Contacts.records[0].Id);",
+                  "pm.collectionVariables.set('accBeta', r[1].Id);",
+                  "pm.collectionVariables.set('conBeta', r[1].Contacts.records[0].Id);",
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-02 Get seed inventory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20Id%2C%20SKU__c%2C%20Product__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20LIKE%20%27OMS-%25%27%20ORDER%20BY%20SKU__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const map = { 'OMS-LAP-14': 'Laptop', 'OMS-MOU-01': 'Mouse', 'OMS-SRV-01': 'Server', 'OMS-OOS-01': 'Oos' };",
+                  "pm.response.json().records.forEach(r => {",
+                  "    if (!map[r.SKU__c]) return;",
+                  "    pm.collectionVariables.set('inv' + map[r.SKU__c], r.Id);",
+                  "    pm.collectionVariables.set('prod' + map[r.SKU__c], r.Product__c);",
+                  "});",
+                  "pm.test('SETUP-02: all 4 seed stock rows found', () => pm.expect(pm.collectionVariables.get('invOos')).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-03 Reset stock (Laptop 50, Mouse 500, Server 3, OOS 0)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite/sobjects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"records\": [\n    {\n      \"attributes\": {\n        \"type\": \"Inventory__c\"\n      },\n      \"id\": \"{{invLaptop}}\",\n      \"Quantity_On_Hand__c\": 50\n    },\n    {\n      \"attributes\": {\n        \"type\": \"Inventory__c\"\n      },\n      \"id\": \"{{invMouse}}\",\n      \"Quantity_On_Hand__c\": 500\n    },\n    {\n      \"attributes\": {\n        \"type\": \"Inventory__c\"\n      },\n      \"id\": \"{{invServer}}\",\n      \"Quantity_On_Hand__c\": 3\n    },\n    {\n      \"attributes\": {\n        \"type\": \"Inventory__c\"\n      },\n      \"id\": \"{{invOos}}\",\n      \"Quantity_On_Hand__c\": 0\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SETUP-03: 4 rows updated', () => pm.expect(pm.response.json().every(r => r.success)).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 REST - create & validation",
+      "item": [
+        {
+          "name": "API-001 Create order without Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Account__c\": \"{{accAlpha}}\",\n  \"Order_Date__c\": \"2026-01-28\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-001: HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.collectionVariables.set('orderDefault', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-002 New order defaults to Draft and Draft Expiry = Order Date + 7",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDefault}}?fields=Status__c,Order_Date__c,Draft_Expiry_Date__c,Inventory_Applied__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const o = pm.response.json();",
+                  "pm.test('API-002: Status defaults to Draft', () => pm.expect(o.Status__c).to.eql('Draft'));",
+                  "pm.test('API-002: Draft Expiry = 2026-02-04', () => pm.expect(o.Draft_Expiry_Date__c).to.eql('2026-02-04'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-003 Create order with Status Confirmed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Account__c\": \"{{accAlpha}}\",\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-003: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-003: error [OMS-VR01]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR01]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-004 Contact of another Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Account__c\": \"{{accAlpha}}\",\n  \"Contact__c\": \"{{conBeta}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-004: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-004: error [OMS-VR07]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR07]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-005 Invalid picklist value",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Account__c\": \"{{accAlpha}}\",\n  \"Status__c\": \"Shipped\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-005: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-005: INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST', () =>",
+                  "    pm.expect(pm.response.json()[0].errorCode).to.eql('INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-006 Missing Account (required)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Draft\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-006: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-006: REQUIRED_FIELD_MISSING', () => pm.expect(pm.response.json()[0].errorCode).to.eql('REQUIRED_FIELD_MISSING'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-007 Discount 60%",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order_Item__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Order__c\": \"{{orderDefault}}\",\n  \"Product__c\": \"{{prodMouse}}\",\n  \"Quantity__c\": 1,\n  \"Unit_Price__c\": 100,\n  \"Discount__c\": 60\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-007: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-007: error [OMS-VR11]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR11]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-008 Try to set Inventory_Applied__c over the API",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDefault}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Inventory_Applied__c\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-008: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-009 Inventory_Applied__c change is ignored",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDefault}}?fields=Inventory_Applied__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-009: flag is still false', () => pm.expect(pm.response.json().Inventory_Applied__c).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-010 Payment for a Draft order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Payment__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Order__c\": \"{{orderDefault}}\",\n  \"Amount__c\": 100,\n  \"Status__c\": \"Success\",\n  \"Transaction_Id__c\": \"DRAFT-{{runId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-010: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-010: error [OMS-VR32]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR32]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Composite API",
+      "item": [
+        {
+          "name": "API-011 Composite allOrNone=true: order + 2 items",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accAlpha}}\",\n        \"Contact__c\": \"{{conAlpha}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodLaptop}}\",\n        \"Quantity__c\": 2,\n        \"Unit_Price__c\": 15000000,\n        \"Discount__c\": 0\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem2\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodMouse}}\",\n        \"Quantity__c\": 5,\n        \"Unit_Price__c\": 200000,\n        \"Discount__c\": 10\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json().compositeResponse;",
+                  "pm.test('API-011: all 3 subrequests 201', () => pm.expect(res.map(r => r.httpStatusCode)).to.eql([201, 201, 201]));",
+                  "pm.collectionVariables.set('orderMain', res[0].body.id);",
+                  "pm.collectionVariables.set('itemMain1', res[1].body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-012 Roll-up & formula of the new order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}?fields=Total_Amount__c,Item_Count__c,Requires_Approval__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const o = pm.response.json();",
+                  "pm.test('API-012: Total = 2x15.000.000 + 5x200.000x90% = 30.900.000', () => pm.expect(o.Total_Amount__c).to.eql(30900000));",
+                  "pm.test('API-012: Item Count = 2', () => pm.expect(o.Item_Count__c).to.eql(2));",
+                  "pm.test('API-012: under threshold, no approval needed', () => pm.expect(o.Requires_Approval__c).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-013 Count Beta orders (before)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27{{accBeta}}%27"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('betaCount', pm.response.json().totalSize);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-014 Composite allOrNone=true with one bad item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accBeta}}\",\n        \"Contact__c\": \"{{conBeta}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodMouse}}\",\n        \"Quantity__c\": 1,\n        \"Unit_Price__c\": 200000\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem2\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodMouse}}\",\n        \"Quantity__c\": 0,\n        \"Unit_Price__c\": 200000\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json().compositeResponse;",
+                  "pm.test('API-014: no subrequest created (201)', () => pm.expect(res.filter(r => r.httpStatusCode === 201)).to.have.lengthOf(0));",
+                  "pm.test('API-014: bad item reports [OMS-VR12]', () => pm.expect(JSON.stringify(res[2].body)).to.include('[OMS-VR12]'));",
+                  "pm.test('API-014: other subrequests PROCESSING_HALTED', () => pm.expect(res[0].body[0].errorCode).to.eql('PROCESSING_HALTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-015 Rollback: Beta order count unchanged",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27{{accBeta}}%27"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-015: no orphan order', () => pm.expect(pm.response.json().totalSize).to.eql(pm.collectionVariables.get('betaCount')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-016 Composite allOrNone=false with one bad item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": false,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accBeta}}\",\n        \"Contact__c\": \"{{conBeta}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodMouse}}\",\n        \"Quantity__c\": 1,\n        \"Unit_Price__c\": 200000\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem2\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodMouse}}\",\n        \"Quantity__c\": 0,\n        \"Unit_Price__c\": 200000\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json().compositeResponse;",
+                  "pm.test('API-016: order and valid item created, bad item 400', () => pm.expect(res.map(r => r.httpStatusCode)).to.eql([201, 201, 400]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-017 Partial success: Beta has exactly 1 more order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27{{accBeta}}%27"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-017: betaCount + 1', () => pm.expect(pm.response.json().totalSize).to.eql(pm.collectionVariables.get('betaCount') + 1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Order lifecycle",
+      "item": [
+        {
+          "name": "API-018 Confirm order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-018: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-019 Stock deducted correctly",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = {}; pm.response.json().records.forEach(r => s[r.SKU__c] = r.Quantity_On_Hand__c);",
+                  "pm.test('API-019: Laptop 50 → 48', () => pm.expect(s['OMS-LAP-14']).to.eql(48));",
+                  "pm.test('API-019: Mouse 500 → 495', () => pm.expect(s['OMS-MOU-01']).to.eql(495));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-020 Send Confirm again (retry)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-020: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-021 Retry does not deduct twice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = {}; pm.response.json().records.forEach(r => s[r.SKU__c] = r.Quantity_On_Hand__c);",
+                  "pm.test('API-021: Laptop still 48', () => pm.expect(s['OMS-LAP-14']).to.eql(48));",
+                  "pm.test('API-021: Mouse still 495', () => pm.expect(s['OMS-MOU-01']).to.eql(495));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-022 Add item to Confirmed order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order_Item__c",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Order__c\": \"{{orderMain}}\",\n  \"Product__c\": \"{{prodMouse}}\",\n  \"Quantity__c\": 1,\n  \"Unit_Price__c\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-022: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-022: error [OMS-VR13]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR13]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-023 Delete item of Confirmed order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order_Item__c/{{itemMain1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-023: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-023: error [OMS-TR02]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-TR02]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-024 Upsert Payment (Pending) by Transaction Id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Payment__c/Transaction_Id__c/GW-{{runId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Order__c\": \"{{orderMain}}\",\n  \"Amount__c\": 30900000,\n  \"Status__c\": \"Pending\",\n  \"Payment_Method__c\": \"Bank Transfer\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-024: HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-025 Gateway resends the same transaction (Success)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Payment__c/Transaction_Id__c/GW-{{runId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Amount__c\": 30900000,\n  \"Status__c\": \"Success\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-025: HTTP 200, 204', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-026 Exactly 1 Payment and correct Paid Amount",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20Paid_Amount__c%2C%20%28SELECT%20Id%20FROM%20Payments__r%29%20FROM%20Order__c%20WHERE%20Id%20%3D%20%27{{orderMain}}%27"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const o = pm.response.json().records[0];",
+                  "pm.test('API-026: exactly 1 payment', () => pm.expect(o.Payments__r.totalSize).to.eql(1));",
+                  "pm.test('API-026: Paid Amount = 30.900.000', () => pm.expect(o.Paid_Amount__c).to.eql(30900000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-027 Move to Paid",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Paid\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-027: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028 Move to Completed",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Completed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-028: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-029 Edit a Completed order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderMain}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Order_Date__c\": \"2026-01-01\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-029: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-029: error [OMS-VR03]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR03]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Stock & cancellation",
+      "item": [
+        {
+          "name": "API-030 Create order Server x5 (3 in stock)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accBeta}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodServer}}\",\n        \"Quantity__c\": 5,\n        \"Unit_Price__c\": 1000000\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('orderServer', pm.response.json().compositeResponse[0].body.id);pm.test('API-030: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-031 Confirm without enough stock",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderServer}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-031: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-031: error [OMS-TR01]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-TR01]');",
+                  "});",
+                  "pm.test('API-031: reports need 5, available 3', () => pm.expect(pm.response.json()[0].message).to.include('need 5, available 3'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-032 Create order Laptop x3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accAlpha}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodLaptop}}\",\n        \"Quantity__c\": 3,\n        \"Unit_Price__c\": 15000000\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('orderCancel', pm.response.json().compositeResponse[0].body.id);pm.test('API-032: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-033 Confirm order Laptop x3",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderCancel}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-033: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-034 Cancel without reason",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderCancel}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Cancelled\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-034: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-034: error [OMS-VR06]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-VR06]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-035 Cancel with reason",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderCancel}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Cancelled\",\n  \"Cancel_Reason__c\": \"Customer cancelled (API test)\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-035: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-036 Stock is restored",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = {}; pm.response.json().records.forEach(r => s[r.SKU__c] = r.Quantity_On_Hand__c);pm.test('API-036: Laptop 48 → 45 → 48', () => pm.expect(s['OMS-LAP-14']).to.eql(48));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Exploratory - data integrity",
+      "item": [
+        {
+          "name": "API-037 Create order Laptop x1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"refOrder\",\n      \"body\": {\n        \"Account__c\": \"{{accAlpha}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"refItem1\",\n      \"body\": {\n        \"Order__c\": \"@{refOrder.id}\",\n        \"Product__c\": \"{{prodLaptop}}\",\n        \"Quantity__c\": 1,\n        \"Unit_Price__c\": 15000000\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('orderDelete', pm.response.json().compositeResponse[0].body.id);pm.test('API-037: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-038 Confirm order Laptop x1 (stock 48 → 47)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDelete}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Status__c\": \"Confirmed\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-038: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-039 Delete a Confirmed order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDelete}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('deleteBlocked', pm.response.code === 400);",
+                  "pm.test('API-039: API returns 204 (deleted) or 400 (blocked)', () => pm.expect(pm.response.code).to.be.oneOf([204, 400]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-040 Deleting a Confirmed order must not lose stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = {}; pm.response.json().records.forEach(r => s[r.SKU__c] = r.Quantity_On_Hand__c);",
+                  "const blocked = pm.collectionVariables.get('deleteBlocked');",
+                  "pm.test('API-040: deducted units stay with an existing order or return to stock when the order is deleted', () =>",
+                  "    pm.expect(s['OMS-LAP-14']).to.eql(blocked ? 47 : 48));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-041 Create a temporary Product + Draft order using it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/composite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allOrNone\": true,\n  \"compositeRequest\": [\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Product2\",\n      \"referenceId\": \"p\",\n      \"body\": {\n        \"Name\": \"OMS Temp Product {{runId}}\",\n        \"IsActive\": true\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order__c\",\n      \"referenceId\": \"o\",\n      \"body\": {\n        \"Account__c\": \"{{accAlpha}}\",\n        \"Status__c\": \"Draft\"\n      }\n    },\n    {\n      \"method\": \"POST\",\n      \"url\": \"/services/data/v64.0/sobjects/Order_Item__c\",\n      \"referenceId\": \"i\",\n      \"body\": {\n        \"Order__c\": \"@{o.id}\",\n        \"Product__c\": \"@{p.id}\",\n        \"Quantity__c\": 1,\n        \"Unit_Price__c\": 10\n      }\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json().compositeResponse;",
+                  "pm.collectionVariables.set('tempProduct', res[0].body.id);",
+                  "pm.collectionVariables.set('tempOrder', res[1].body.id);",
+                  "pm.collectionVariables.set('tempItem', res[2].body.id);",
+                  "pm.test('API-041: 3 records created', () => pm.expect(res.map(r => r.httpStatusCode)).to.eql([201, 201, 201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-042 Delete a Product used by an order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Product2/{{tempProduct}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('productDeleteBlocked', pm.response.code === 400);",
+                  "pm.test('API-042: a Product used by an order cannot be deleted', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-043 Order item keeps its Product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order_Item__c/{{tempItem}}?fields=Product__c"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-043: Product__c is not cleared', () => pm.expect(pm.response.json().Product__c).to.not.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-044 Clean up: delete the temporary Draft order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{tempOrder}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-044: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-045 Unused Product can be deleted",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Product2/{{tempProduct}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-045: HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-046 Delete a Confirmed order is blocked with [OMS-TR03]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/sobjects/Order__c/{{orderDelete}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-046: HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('API-046: error [OMS-TR03]', () => {",
+                  "    const err = pm.response.json()[0];",
+                  "    pm.expect(err.message).to.include('[OMS-TR03]');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Bulk API 2.0",
+      "item": [
+        {
+          "name": "BULK-001 Create ingest job: insert Order__c",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"Order__c\",\n  \"operation\": \"insert\",\n  \"contentType\": \"CSV\",\n  \"lineEnding\": \"LF\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('jobOrders', pm.response.json().id);",
+                  "pm.test('BULK-001: job Open', () => pm.expect(pm.response.json().state).to.eql('Open'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-002 Upload CSV with 1,000 orders",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/csv"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobOrders}}/batches",
+            "body": {
+              "mode": "raw",
+              "raw": "{{ordersCsv}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 1,000 orders: 10 rows Status=Confirmed (VR01), 10 rows with Beta's Contact (VR07), the rest valid.",
+                  "const rows = ['Account__c,Contact__c,Status__c,Order_Date__c'];",
+                  "for (let i = 0; i < 1000; i++) {",
+                  "    let contact = '', status = 'Draft';",
+                  "    if (i % 100 === 0) status = 'Confirmed';",
+                  "    if (i % 100 === 50) contact = pm.collectionVariables.get('conBeta');",
+                  "    rows.push([pm.collectionVariables.get('accAlpha'), contact, status, '2026-03-01'].join(','));",
+                  "}",
+                  "pm.collectionVariables.set('ordersCsv', rows.join('\\n'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-002: HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-003 UploadComplete",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobOrders}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"UploadComplete\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-003: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-004 Wait for the job and check counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const job = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('pollTries') || 0);",
+                  "if (!['JobComplete', 'Failed', 'Aborted'].includes(job.state) && tries < 60) {",
+                  "    pm.collectionVariables.set('pollTries', tries + 1);",
+                  "    setTimeout(() => {}, 3000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('pollTries', 0);",
+                  "    pm.test('BULK-004: JobComplete', () => pm.expect(job.state).to.eql('JobComplete'));",
+                  "    pm.test('BULK-004: 1,000 rows processed', () => pm.expect(job.numberRecordsProcessed).to.eql(1000));",
+                  "    pm.test('BULK-004: 20 rows failed', () => pm.expect(job.numberRecordsFailed).to.eql(20));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-005 failedResults: VR01/VR07 errors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobOrders}}/failedResults"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const lines = pm.response.text().trim().split('\\n').slice(1);",
+                  "pm.test('BULK-005: 20 failed rows', () => pm.expect(lines).to.have.lengthOf(20));",
+                  "pm.test('BULK-005: 10 rows [OMS-VR01]', () => pm.expect(lines.filter(l => l.includes('[OMS-VR01]'))).to.have.lengthOf(10));",
+                  "pm.test('BULK-005: 10 rows [OMS-VR07]', () => pm.expect(lines.filter(l => l.includes('[OMS-VR07]'))).to.have.lengthOf(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-006 successfulResults: collect Ids for cleanup",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobOrders}}/successfulResults"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const lines = pm.response.text().trim().split('\\n');",
+                  "const header = lines[0].split(',').map(h => h.replace(/\"/g, ''));",
+                  "const idx = header.indexOf('sf__Id');",
+                  "const ids = lines.slice(1).map(l => l.split(',')[idx].replace(/\"/g, ''));",
+                  "pm.test('BULK-006: 980 successful rows', () => pm.expect(ids).to.have.lengthOf(980));",
+                  "pm.collectionVariables.set('deleteCsv', ['Id'].concat(ids).join('\\n'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-007 Before-save Flow ran for all 980 bulk orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Order_Date__c%20%3D%202026-03-01%20AND%20Draft_Expiry_Date__c%20%3D%202026-03-08"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-007: 980 orders have Draft Expiry = 2026-03-08', () => pm.expect(pm.response.json().totalSize).to.eql(980));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-008 Create delete job (clean up 980 orders)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"Order__c\",\n  \"operation\": \"delete\",\n  \"contentType\": \"CSV\",\n  \"lineEnding\": \"LF\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('jobDelete', pm.response.json().id);",
+                  "pm.test('BULK-008: job Open', () => pm.expect(pm.response.json().state).to.eql('Open'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-009 Upload Ids to delete",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/csv"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobDelete}}/batches",
+            "body": {
+              "mode": "raw",
+              "raw": "{{deleteCsv}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-009: HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-010 UploadComplete",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobDelete}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"UploadComplete\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-010: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-011 Wait for the delete job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobDelete}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const job = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('pollTries') || 0);",
+                  "if (!['JobComplete', 'Failed', 'Aborted'].includes(job.state) && tries < 60) {",
+                  "    pm.collectionVariables.set('pollTries', tries + 1);",
+                  "    setTimeout(() => {}, 3000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('pollTries', 0);",
+                  "    pm.test('BULK-011: JobComplete', () => pm.expect(job.state).to.eql('JobComplete'));",
+                  "    pm.test('BULK-011: 980 deleted, 0 failed', () => pm.expect([job.numberRecordsProcessed, job.numberRecordsFailed]).to.eql([980, 0]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-012 Create upsert job: Inventory by SKU__c",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"Inventory__c\",\n  \"operation\": \"upsert\",\n  \"contentType\": \"CSV\",\n  \"lineEnding\": \"LF\",\n  \"externalIdFieldName\": \"SKU__c\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('jobInv', pm.response.json().id);",
+                  "pm.test('BULK-012: job Open', () => pm.expect(pm.response.json().state).to.eql('Open'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-013 Upload 3 stock rows",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/csv"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobInv}}/batches",
+            "body": {
+              "mode": "raw",
+              "raw": "SKU__c,Name,Quantity_On_Hand__c\nOMS-MOU-01,Wireless Mouse - Main WH,600\nOMS-NEW-{{runId}},New item without product,10\nOMS-OOS-01,Out Of Stock - Main WH,-5"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-013: HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-014 UploadComplete",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobInv}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"UploadComplete\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BULK-014: HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-015 Wait for the upsert job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobInv}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const job = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('pollTries') || 0);",
+                  "if (!['JobComplete', 'Failed', 'Aborted'].includes(job.state) && tries < 60) {",
+                  "    pm.collectionVariables.set('pollTries', tries + 1);",
+                  "    setTimeout(() => {}, 3000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('pollTries', 0);",
+                  "    pm.test('BULK-015: 3 rows, 2 failed', () => pm.expect([job.numberRecordsProcessed, job.numberRecordsFailed]).to.eql([3, 2]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-016 Failed upsert rows report VR21/VR22",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/ingest/{{jobInv}}/failedResults"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.response.text();",
+                  "pm.test('BULK-016: row without Product reports [OMS-VR22]', () => pm.expect(t).to.include('[OMS-VR22]'));",
+                  "pm.test('BULK-016: negative stock row reports [OMS-VR21]', () => pm.expect(t).to.include('[OMS-VR21]'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BULK-017 Mouse updated to 600, no new row created",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/query?q=SELECT%20COUNT%28Id%29%20n%2C%20MAX%28Quantity_On_Hand__c%29%20q%20FROM%20Inventory__c%20WHERE%20SKU__c%20%3D%20%27OMS-MOU-01%27"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json().records[0];",
+                  "pm.test('BULK-017: 1 row, qty 600', () => pm.expect([r.n, r.q]).to.eql([1, 600]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

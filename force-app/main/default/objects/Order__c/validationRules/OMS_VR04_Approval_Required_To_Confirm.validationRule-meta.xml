@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR04_Approval_Required_To_Confirm</fullName>
+    <active>true</active>
+    <description>REQ-OMS-07</description>
+    <errorConditionFormula>AND(
+  ISCHANGED(Status__c),
+  ISPICKVAL(Status__c, 'Confirmed'),
+  Requires_Approval__c,
+  NOT(ISPICKVAL(Approval_Status__c, 'Approved'))
+)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR04] Orders above 50,000,000 must be approved by a Manager before they can be confirmed.</errorMessage>
+</ValidationRule>

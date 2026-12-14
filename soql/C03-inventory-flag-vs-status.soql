@@ -1,0 +1,4 @@
+-- C03 Idempotency flag must match status: true only for Confirmed/Paid/Completed. Expected: 0 rows.
+SELECT Id, Name, Status__c, Inventory_Applied__c FROM Order__c
+WHERE (Status__c IN ('Confirmed', 'Paid', 'Completed') AND Inventory_Applied__c = false)
+   OR (Status__c IN ('Draft', 'Cancelled') AND Inventory_Applied__c = true)

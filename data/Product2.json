@@ -1,0 +1,8 @@
+{
+  "records": [
+    {"attributes": {"type": "Product2", "referenceId": "ProdLaptop"}, "Name": "OMS Laptop 14", "ProductCode": "OMS-LAP-14", "IsActive": true},
+    {"attributes": {"type": "Product2", "referenceId": "ProdMouse"}, "Name": "OMS Wireless Mouse", "ProductCode": "OMS-MOU-01", "IsActive": true},
+    {"attributes": {"type": "Product2", "referenceId": "ProdServer"}, "Name": "OMS Rack Server", "ProductCode": "OMS-SRV-01", "IsActive": true},
+    {"attributes": {"type": "Product2", "referenceId": "ProdOut"}, "Name": "OMS Out Of Stock Item", "ProductCode": "OMS-OOS-01", "IsActive": true}
+  ]
+}

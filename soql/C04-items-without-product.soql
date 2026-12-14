@@ -1,0 +1,2 @@
+-- C04 Orphan check: every order item has a Product. Expected: 0 rows.
+SELECT Id, Name, Order__r.Name FROM Order_Item__c WHERE Product__c = null

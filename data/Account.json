@@ -1,0 +1,6 @@
+{
+  "records": [
+    {"attributes": {"type": "Account", "referenceId": "AccAlpha"}, "Name": "OMS Test - Alpha Retail", "Industry": "Retail"},
+    {"attributes": {"type": "Account", "referenceId": "AccBeta"}, "Name": "OMS Test - Beta Wholesale", "Industry": "Retail"}
+  ]
+}

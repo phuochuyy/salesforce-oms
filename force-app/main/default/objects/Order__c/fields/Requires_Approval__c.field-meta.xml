@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requires_Approval__c</fullName>
+    <description>Orders above 50,000,000 need Manager approval before they can be confirmed.</description>
+    <externalId>false</externalId>
+    <label>Requires Approval</label>
+    <formula>Total_Amount__c &gt; 50000000</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

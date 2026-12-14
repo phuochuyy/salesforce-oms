@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR32_Pay_Only_Confirmed_Order</fullName>
+    <active>true</active>
+    <description>REQ-OMS-10</description>
+    <errorConditionFormula>AND(ISNEW(), NOT(ISPICKVAL(Order__r.Status__c, 'Confirmed')))</errorConditionFormula>
+    <errorMessage>[OMS-VR32] Payments can only be recorded for Confirmed orders.</errorMessage>
+</ValidationRule>

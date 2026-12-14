@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR11_Discount_Range</fullName>
+    <active>true</active>
+    <description>REQ-OMS-04</description>
+    <errorConditionFormula>OR(Discount__c &lt; 0, Discount__c &gt; 0.5)</errorConditionFormula>
+    <errorDisplayField>Discount__c</errorDisplayField>
+    <errorMessage>[OMS-VR11] Discount must be between 0% and 50%.</errorMessage>
+</ValidationRule>

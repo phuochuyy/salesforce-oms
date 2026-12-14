@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR08_Empty_Order_Cannot_Confirm</fullName>
+    <active>true</active>
+    <description>REQ-OMS-02</description>
+    <errorConditionFormula>AND(ISCHANGED(Status__c), ISPICKVAL(Status__c, 'Confirmed'), Item_Count__c = 0)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR08] An order without items cannot be confirmed.</errorMessage>
+</ValidationRule>

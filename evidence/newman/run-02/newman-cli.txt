@@ -1,0 +1,359 @@
+newman
+
+OMS - Salesforce Backend API Tests
+
+❏ 00 Setup
+↳ SETUP-01 Get seed Accounts/Contacts
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20Id%2C%20Name%2C%20%28SELECT%20Id%20FROM%20Contacts%29%20FROM%20Account%20WHERE%20Name%20LIKE%20%27OMS%20Test%20-%20%25%27%20ORDER%20BY%20Name [200 OK, 1.72kB, 596ms]
+  ✓  SETUP-01: 2 seed accounts exist
+
+↳ SETUP-02 Get seed inventory
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20Id%2C%20SKU__c%2C%20Product__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20LIKE%20%27OMS-%25%27%20ORDER%20BY%20SKU__c [200 OK, 1.43kB, 525ms]
+  ✓  SETUP-02: all 4 seed stock rows found
+
+↳ SETUP-03 Reset stock (Laptop 50, Mouse 500, Server 3, OOS 0)
+  PATCH https://<instance>/services/data/v64.0/composite/sobjects [200 OK, 798B, 1486ms]
+  ✓  SETUP-03: 4 rows updated
+
+❏ 01 REST - create & validation
+↳ API-001 Create order without Status
+  POST https://<instance>/services/data/v64.0/sobjects/Order__c [201 Created, 752B, 437ms]
+  ✓  API-001: HTTP 201
+
+↳ API-002 New order defaults to Draft and Draft Expiry = Order Date + 7
+  GET https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0q1QAC?fields=Status__c,Order_Date__c,Draft_Expiry_Date__c,Inventory_Applied__c [200 OK, 864B, 468ms]
+  ✓  API-002: Status defaults to Draft
+  ✓  API-002: Draft Expiry = 2026-02-04
+
+↳ API-003 Create order with Status Confirmed
+  POST https://<instance>/services/data/v64.0/sobjects/Order__c [400 Bad Request, 721B, 385ms]
+  ✓  API-003: HTTP 400
+  ✓  API-003: error [OMS-VR01]
+
+↳ API-004 Contact of another Account
+  POST https://<instance>/services/data/v64.0/sobjects/Order__c [400 Bad Request, 730B, 505ms]
+  ✓  API-004: HTTP 400
+  ✓  API-004: error [OMS-VR07]
+
+↳ API-005 Invalid picklist value
+  POST https://<instance>/services/data/v64.0/sobjects/Order__c [400 Bad Request, 733B, 391ms]
+  ✓  API-005: HTTP 400
+  ✓  API-005: INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST
+
+↳ API-006 Missing Account (required)
+  POST https://<instance>/services/data/v64.0/sobjects/Order__c [400 Bad Request, 702B, 400ms]
+  ✓  API-006: HTTP 400
+  ✓  API-006: REQUIRED_FIELD_MISSING
+
+↳ API-007 Discount 60%
+  POST https://<instance>/services/data/v64.0/sobjects/Order_Item__c [400 Bad Request, 720B, 396ms]
+  ✓  API-007: HTTP 400
+  ✓  API-007: error [OMS-VR11]
+
+↳ API-008 Try to set Inventory_Applied__c over the API
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0q1QAC [204 No Content, 563B, 384ms]
+  ✓  API-008: HTTP 204
+
+↳ API-009 Inventory_Applied__c change is ignored
+  GET https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0q1QAC?fields=Inventory_Applied__c [200 OK, 779B, 334ms]
+  ✓  API-009: flag is still false
+
+↳ API-010 Payment for a Draft order
+  POST https://<instance>/services/data/v64.0/sobjects/Payment__c [400 Bad Request, 722B, 373ms]
+  ✓  API-010: HTTP 400
+  ✓  API-010: error [OMS-VR32]
+
+❏ 02 Composite API
+↳ API-011 Composite allOrNone=true: order + 2 items
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.25kB, 669ms]
+  ✓  API-011: all 3 subrequests 201
+
+↳ API-012 Roll-up & formula of the new order
+  GET https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC?fields=Total_Amount__c,Item_Count__c,Requires_Approval__c [200 OK, 824B, 336ms]
+  ✓  API-012: Total = 2x15.000.000 + 5x200.000x90% = 30.900.000
+  ✓  API-012: Item Count = 2
+  ✓  API-012: under threshold, no approval needed
+
+↳ API-013 Count Beta orders (before)
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27001gL00002KAvOgQAL%27 [200 OK, 664B, 352ms]
+
+↳ API-014 Composite allOrNone=true with one bad item
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.27kB, 587ms]
+  ✓  API-014: no subrequest created (201)
+  ✓  API-014: bad item reports [OMS-VR12]
+  ✓  API-014: other subrequests PROCESSING_HALTED
+
+↳ API-015 Rollback: Beta order count unchanged
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27001gL00002KAvOgQAL%27 [200 OK, 664B, 482ms]
+  ✓  API-015: no orphan order
+
+↳ API-016 Composite allOrNone=false with one bad item
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.25kB, 642ms]
+  ✓  API-016: order and valid item created, bad item 400
+
+↳ API-017 Partial success: Beta has exactly 1 more order
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Account__c%20%3D%20%27001gL00002KAvOgQAL%27 [200 OK, 664B, 362ms]
+  ✓  API-017: betaCount + 1
+
+❏ 03 Order lifecycle
+↳ API-018 Confirm order
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC [204 No Content, 563B, 1418ms]
+  ✓  API-018: HTTP 204
+
+↳ API-019 Stock deducted correctly
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c [200 OK, 1.14kB, 331ms]
+  ✓  API-019: Laptop 50 → 48
+  ✓  API-019: Mouse 500 → 495
+
+↳ API-020 Send Confirm again (retry)
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC [204 No Content, 563B, 469ms]
+  ✓  API-020: HTTP 204
+
+↳ API-021 Retry does not deduct twice
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c [200 OK, 1.14kB, 301ms]
+  ✓  API-021: Laptop still 48
+  ✓  API-021: Mouse still 495
+
+↳ API-022 Add item to Confirmed order
+  POST https://<instance>/services/data/v64.0/sobjects/Order_Item__c [400 Bad Request, 734B, 384ms]
+  ✓  API-022: HTTP 400
+  ✓  API-022: error [OMS-VR13]
+
+↳ API-023 Delete item of Confirmed order
+  DELETE https://<instance>/services/data/v64.0/sobjects/Order_Item__c/a01gL00002KBT0XQAX [400 Bad Request, 702B, 411ms]
+  ✓  API-023: HTTP 400
+  ✓  API-023: error [OMS-TR02]
+
+↳ API-024 Upsert Payment (Pending) by Transaction Id
+  PATCH https://<instance>/services/data/v64.0/sobjects/Payment__c/Transaction_Id__c/GW-1797269168867 [201 Created, 722B, 452ms]
+  ✓  API-024: HTTP 201
+
+↳ API-025 Gateway resends the same transaction (Success)
+  PATCH https://<instance>/services/data/v64.0/sobjects/Payment__c/Transaction_Id__c/GW-1797269168867 [200 OK, 718B, 549ms]
+  ✓  API-025: HTTP 200, 204
+
+↳ API-026 Exactly 1 Payment and correct Paid Amount
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20Paid_Amount__c%2C%20%28SELECT%20Id%20FROM%20Payments__r%29%20FROM%20Order__c%20WHERE%20Id%20%3D%20%27a02gL00000eC0rdQAC%27 [200 OK, 973B, 377ms]
+  ✓  API-026: exactly 1 payment
+  ✓  API-026: Paid Amount = 30.900.000
+
+↳ API-027 Move to Paid
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC [204 No Content, 563B, 1322ms]
+  ✓  API-027: HTTP 204
+
+↳ API-028 Move to Completed
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC [204 No Content, 563B, 525ms]
+  ✓  API-028: HTTP 204
+
+↳ API-029 Edit a Completed order
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0rdQAC [400 Bad Request, 746B, 370ms]
+  ✓  API-029: HTTP 400
+  ✓  API-029: error [OMS-VR03]
+
+❏ 04 Stock & cancellation
+↳ API-030 Create order Server x5 (3 in stock)
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.05kB, 573ms]
+  ✓  API-030: HTTP 200
+
+↳ API-031 Confirm without enough stock
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0wTQAS [400 Bad Request, 705B, 446ms]
+  ✓  API-031: HTTP 400
+  ✓  API-031: error [OMS-TR01]
+  ✓  API-031: reports need 5, available 3
+
+↳ API-032 Create order Laptop x3
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.05kB, 546ms]
+  ✓  API-032: HTTP 200
+
+↳ API-033 Confirm order Laptop x3
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0y5QAC [204 No Content, 563B, 628ms]
+  ✓  API-033: HTTP 204
+
+↳ API-034 Cancel without reason
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0y5QAC [400 Bad Request, 711B, 371ms]
+  ✓  API-034: HTTP 400
+  ✓  API-034: error [OMS-VR06]
+
+↳ API-035 Cancel with reason
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC0y5QAC [204 No Content, 563B, 525ms]
+  ✓  API-035: HTTP 204
+
+↳ API-036 Stock is restored
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c [200 OK, 1.14kB, 304ms]
+  ✓  API-036: Laptop 48 → 45 → 48
+
+❏ 05 Exploratory - data integrity
+↳ API-037 Create order Laptop x1
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.05kB, 643ms]
+  ✓  API-037: HTTP 200
+
+↳ API-038 Confirm order Laptop x1 (stock 48 → 47)
+  PATCH https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC11JQAS [204 No Content, 563B, 596ms]
+  ✓  API-038: HTTP 204
+
+↳ API-039 Delete a Confirmed order
+  DELETE https://<instance>/services/data/v64.0/sobjects/Order__c/a02gL00000eC11JQAS [204 No Content, 563B, 816ms]
+  ✓  API-039: API returns 204 (deleted) or 400 (blocked)
+
+↳ API-040 Deleting a Confirmed order must not lose stock
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20SKU__c%2C%20Quantity_On_Hand__c%20FROM%20Inventory__c%20WHERE%20SKU__c%20IN%20%28%27OMS-LAP-14%27%2C%27OMS-MOU-01%27%2C%27OMS-SRV-01%27%29%20ORDER%20BY%20SKU__c [200 OK, 1.14kB, 393ms]
+  1. API-040: deducted units stay with an existing order or return to stock when the order is deleted
+
+↳ API-041 Create a temporary Product + Draft order using it
+  POST https://<instance>/services/data/v64.0/composite [200 OK, 1.22kB, 684ms]
+  ✓  API-041: 3 records created
+
+↳ API-042 Delete a Product used by an order
+  DELETE https://<instance>/services/data/v64.0/sobjects/Product2/01tgL00000WUAM5QAP [204 No Content, 563B, 1092ms]
+  2. API-042: a Product used by an order cannot be deleted
+
+↳ API-043 Order item keeps its Product
+  GET https://<instance>/services/data/v64.0/sobjects/Order_Item__c/a01gL00002K7sC2QAJ?fields=Product__c [200 OK, 778B, 1273ms]
+  3. API-043: Product__c is not cleared
+
+❏ 06 Bulk API 2.0
+↳ BULK-001 Create ingest job: insert Order__c
+  POST https://<instance>/services/data/v64.0/jobs/ingest [200 OK, 1.02kB, 422ms]
+  ✓  BULK-001: job Open
+
+↳ BULK-002 Upload CSV with 1,000 orders
+  PUT https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG/batches [201 Created, 588B, 778ms]
+  ✓  BULK-002: HTTP 201
+
+↳ BULK-003 UploadComplete
+  PATCH https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 865B, 464ms]
+  ✓  BULK-003: HTTP 200
+
+↳ BULK-004 Wait for the job and check counts
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 1.15kB, 620ms]
+
+Attempting to set next request to BULK-004 Wait for the job and check counts
+
+↳ BULK-004 Wait for the job and check counts
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 1.14kB, 1439ms]
+
+Attempting to set next request to BULK-004 Wait for the job and check counts
+
+↳ BULK-004 Wait for the job and check counts
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 1.15kB, 669ms]
+
+Attempting to set next request to BULK-004 Wait for the job and check counts
+
+↳ BULK-004 Wait for the job and check counts
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 1.15kB, 553ms]
+
+Attempting to set next request to BULK-004 Wait for the job and check counts
+
+↳ BULK-004 Wait for the job and check counts
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG [200 OK, 1.15kB, 627ms]
+  ✓  BULK-004: JobComplete
+  ✓  BULK-004: 1,000 rows processed
+  ✓  BULK-004: 20 rows failed
+
+↳ BULK-005 failedResults: VR01/VR07 errors
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG/failedResults [200 OK, 3.94kB, 417ms]
+  ✓  BULK-005: 20 failed rows
+  ✓  BULK-005: 10 rows [OMS-VR01]
+  ✓  BULK-005: 10 rows [OMS-VR07]
+
+↳ BULK-006 successfulResults: collect Ids for cleanup
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCEj2QAG/successfulResults [200 OK, 72.21kB, 440ms]
+  ✓  BULK-006: 980 successful rows
+
+↳ BULK-007 Before-save Flow ran for all 980 bulk orders
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20COUNT%28%29%20FROM%20Order__c%20WHERE%20Order_Date__c%20%3D%202026-03-01%20AND%20Draft_Expiry_Date__c%20%3D%202026-03-08 [200 OK, 666B, 315ms]
+  ✓  BULK-007: 980 orders have Draft Expiry = 2026-03-08
+
+↳ BULK-008 Create delete job (clean up 980 orders)
+  POST https://<instance>/services/data/v64.0/jobs/ingest [200 OK, 1.02kB, 366ms]
+  ✓  BULK-008: job Open
+
+↳ BULK-009 Upload Ids to delete
+  PUT https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yBXHTQA4/batches [201 Created, 588B, 668ms]
+  ✓  BULK-009: HTTP 201
+
+↳ BULK-010 UploadComplete
+  PATCH https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yBXHTQA4 [200 OK, 865B, 509ms]
+  ✓  BULK-010: HTTP 200
+
+↳ BULK-011 Wait for the delete job
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yBXHTQA4 [200 OK, 1.15kB, 640ms]
+
+Attempting to set next request to BULK-011 Wait for the delete job
+
+↳ BULK-011 Wait for the delete job
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yBXHTQA4 [200 OK, 1.15kB, 775ms]
+
+Attempting to set next request to BULK-011 Wait for the delete job
+
+↳ BULK-011 Wait for the delete job
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yBXHTQA4 [200 OK, 1.15kB, 560ms]
+  ✓  BULK-011: JobComplete
+  ✓  BULK-011: 980 deleted, 0 failed
+
+↳ BULK-012 Create upsert job: Inventory by SKU__c
+  POST https://<instance>/services/data/v64.0/jobs/ingest [200 OK, 1.06kB, 408ms]
+  ✓  BULK-012: job Open
+
+↳ BULK-013 Upload 3 stock rows
+  PUT https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCu8jQAC/batches [201 Created, 588B, 681ms]
+  ✓  BULK-013: HTTP 201
+
+↳ BULK-014 UploadComplete
+  PATCH https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCu8jQAC [200 OK, 900B, 459ms]
+  ✓  BULK-014: HTTP 200
+
+↳ BULK-015 Wait for the upsert job
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCu8jQAC [200 OK, 1.18kB, 605ms]
+
+Attempting to set next request to BULK-015 Wait for the upsert job
+
+↳ BULK-015 Wait for the upsert job
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCu8jQAC [200 OK, 1.18kB, 672ms]
+  ✓  BULK-015: 3 rows, 2 failed
+
+↳ BULK-016 Failed upsert rows report VR21/VR22
+  GET https://<instance>/services/data/v64.0/jobs/ingest/750gL00000yCu8jQAC/failedResults [200 OK, 983B, 323ms]
+  ✓  BULK-016: row without Product reports [OMS-VR22]
+  ✓  BULK-016: negative stock row reports [OMS-VR21]
+
+↳ BULK-017 Mouse updated to 600, no new row created
+  GET https://<instance>/services/data/v64.0/query?q=SELECT%20COUNT%28Id%29%20n%2C%20MAX%28Quantity_On_Hand__c%29%20q%20FROM%20Inventory__c%20WHERE%20SKU__c%20%3D%20%27OMS-MOU-01%27 [200 OK, 721B, 439ms]
+  ✓  BULK-017: 1 row, qty 600
+
+┌─────────────────────────┬─────────────────────┬─────────────────────┐
+│                         │            executed │              failed │
+├─────────────────────────┼─────────────────────┼─────────────────────┤
+│              iterations │                   1 │                   0 │
+├─────────────────────────┼─────────────────────┼─────────────────────┤
+│                requests │                  70 │                   0 │
+├─────────────────────────┼─────────────────────┼─────────────────────┤
+│            test-scripts │                  70 │                   0 │
+├─────────────────────────┼─────────────────────┼─────────────────────┤
+│      prerequest-scripts │                   1 │                   0 │
+├─────────────────────────┼─────────────────────┼─────────────────────┤
+│              assertions │                  88 │                   3 │
+├─────────────────────────┴─────────────────────┴─────────────────────┤
+│ total run duration: 1m 1.7s                                         │
+├─────────────────────────────────────────────────────────────────────┤
+│ total data received: 93.44kB (approx)                               │
+├─────────────────────────────────────────────────────────────────────┤
+│ average response time: 567ms [min: 301ms, max: 1486ms, s.d.: 269ms] │
+└─────────────────────────────────────────────────────────────────────┘
+
+[31m  # [39m[31m failure        [39m[31m detail                                                                                            [39m
+[90m    [39m[90m                [39m[90m                                                                                                   [39m
+ 1.  AssertionError  API-040: deducted units stay with an existing order or return to stock when the order is deleted  
+                     expected 47 to deeply equal 48                                                                    
+                     at assertion:0 in test-script                                                                     
+                     inside "05 Exploratory - data integrity / API-040 Deleting a Confirmed order must not lose stock" 
+[90m    [39m[90m                [39m[90m                                                                                                   [39m
+ 2.  AssertionError  API-042: a Product used by an order cannot be deleted                                             
+                     expected response to have status code 400 but got 204                                             
+                     at assertion:0 in test-script                                                                     
+                     inside "05 Exploratory - data integrity / API-042 Delete a Product used by an order"              
+[90m    [39m[90m                [39m[90m                                                                                                   [39m
+ 3.  AssertionError  API-043: Product__c is not cleared                                                                
+                     expected null not to be null                                                                      
+                     at assertion:0 in test-script                                                                     
+                     inside "05 Exploratory - data integrity / API-043 Order item keeps its Product"                   

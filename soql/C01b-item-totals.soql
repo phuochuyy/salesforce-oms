@@ -1,0 +1,1 @@
+SELECT Order__c, SUM(Line_Total__c) total, COUNT(Id) n FROM Order_Item__c GROUP BY Order__c

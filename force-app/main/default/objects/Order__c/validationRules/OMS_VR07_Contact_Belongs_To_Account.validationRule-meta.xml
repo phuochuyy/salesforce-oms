@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR07_Contact_Belongs_To_Account</fullName>
+    <active>true</active>
+    <description>REQ-OMS-01</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Contact__c)), Contact__r.AccountId &lt;&gt; Account__c)</errorConditionFormula>
+    <errorDisplayField>Contact__c</errorDisplayField>
+    <errorMessage>[OMS-VR07] The Contact must belong to the order's Account.</errorMessage>
+</ValidationRule>

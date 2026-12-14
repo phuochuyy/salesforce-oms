@@ -1,0 +1,6 @@
+[
+  {"sobject": "Account", "saveRefs": true, "resolveRefs": false, "files": ["Account.json"]},
+  {"sobject": "Contact", "saveRefs": true, "resolveRefs": true, "files": ["Contact.json"]},
+  {"sobject": "Product2", "saveRefs": true, "resolveRefs": false, "files": ["Product2.json"]},
+  {"sobject": "Inventory__c", "saveRefs": true, "resolveRefs": true, "files": ["Inventory__c.json"]}
+]

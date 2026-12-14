@@ -1,0 +1,3 @@
+-- C01 Roll-up check: Order__c.Total_Amount__c must equal SUM(Order_Item__c.Line_Total__c) per order.
+-- Compared by scripts/run_soql_checks.py with C01b.
+SELECT Id, Name, Total_Amount__c, Item_Count__c FROM Order__c

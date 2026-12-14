@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR05_Full_Payment_Required</fullName>
+    <active>true</active>
+    <description>REQ-OMS-03</description>
+    <errorConditionFormula>AND(ISCHANGED(Status__c), ISPICKVAL(Status__c, 'Paid'), Paid_Amount__c &lt; Total_Amount__c)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR05] The order is not fully paid (Paid Amount &lt; Total Amount) and cannot be marked Paid.</errorMessage>
+</ValidationRule>

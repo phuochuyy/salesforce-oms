@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR14_Product_Required</fullName>
+    <active>true</active>
+    <description>REQ-OMS-02</description>
+    <errorConditionFormula>ISBLANK(Product__c)</errorConditionFormula>
+    <errorDisplayField>Product__c</errorDisplayField>
+    <errorMessage>[OMS-VR14] An order item must have a Product.</errorMessage>
+</ValidationRule>

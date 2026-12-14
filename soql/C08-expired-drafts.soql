@@ -1,0 +1,2 @@
+-- C08 Draft orders past their expiry date. Expected: 0 rows after ExpireDraftOrdersBatch has run.
+SELECT Id, Name, Draft_Expiry_Date__c FROM Order__c WHERE Status__c = 'Draft' AND Draft_Expiry_Date__c < TODAY
