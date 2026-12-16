@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>OrderController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>OMS: full access to Sales Order, Item, Inventory and Payment (admin/tester).</description>
     <fieldPermissions>
         <editable>true</editable>
@@ -133,6 +137,10 @@
     </tabSettings>
     <tabSettings>
         <tab>Payment__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>New_Order</tab>
         <visibility>Visible</visibility>
     </tabSettings>
 </PermissionSet>

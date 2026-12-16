@@ -1,0 +1,79 @@
+<template>
+    <div class="slds-grid slds-gutters_x-small slds-wrap slds-border_bottom slds-p-vertical_x-small">
+        <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12">
+            <lightning-combobox
+                label="Product"
+                placeholder="Select a product"
+                value={line.productId}
+                options={productOptions}
+                required
+                disabled={disabled}
+                onchange={handleChange}
+                data-field="productId"
+            ></lightning-combobox>
+            <div lwc:if={hasStockInfo} class={stockClass} data-id="stock">
+                Available: {line.available}
+                <span lwc:if={line.hasShortage}> – not enough stock</span>
+            </div>
+        </div>
+        <div class="slds-col slds-size_1-of-3 slds-large-size_1-of-12">
+            <lightning-input
+                type="number"
+                label="Quantity"
+                value={line.quantity}
+                min="1"
+                step="1"
+                required
+                disabled={disabled}
+                onchange={handleChange}
+                data-field="quantity"
+            ></lightning-input>
+        </div>
+        <div class="slds-col slds-size_1-of-3 slds-large-size_2-of-12">
+            <lightning-input
+                type="number"
+                label="Unit Price"
+                value={line.unitPrice}
+                min="0"
+                step="0.01"
+                required
+                disabled={disabled}
+                onchange={handleChange}
+                data-field="unitPrice"
+            ></lightning-input>
+        </div>
+        <div class="slds-col slds-size_1-of-3 slds-large-size_2-of-12">
+            <lightning-input
+                type="number"
+                label="Discount (%)"
+                value={line.discount}
+                min="0"
+                max="50"
+                step="0.01"
+                disabled={disabled}
+                onchange={handleChange}
+                data-field="discount"
+            ></lightning-input>
+        </div>
+        <div class="slds-col slds-size_5-of-6 slds-large-size_2-of-12">
+            <div class="slds-form-element__label">Line Total</div>
+            <div class="slds-p-top_xx-small">
+                <lightning-formatted-number
+                    value={line.total}
+                    minimum-fraction-digits="2"
+                    maximum-fraction-digits="2"
+                    data-id="line-total"
+                ></lightning-formatted-number>
+            </div>
+        </div>
+        <div class="slds-col slds-size_1-of-6 slds-large-size_1-of-12 slds-text-align_right slds-p-top_large">
+            <lightning-button-icon
+                icon-name="utility:delete"
+                alternative-text={removeLabel}
+                title={removeLabel}
+                disabled={disabled}
+                onclick={handleRemove}
+            ></lightning-button-icon>
+        </div>
+    </div>
+</template>

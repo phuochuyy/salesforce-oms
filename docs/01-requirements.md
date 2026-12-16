@@ -7,7 +7,9 @@
 
 The system manages the order lifecycle (create → confirm → (approve) → pay → complete, or cancel) together with stock and payments.
 
-**Out of scope:** shipping, multi-currency, tax, the standard Price Book (unit price is entered on the order item), custom UI (LWC).
+**Out of scope:** shipping, multi-currency, tax, the standard Price Book (unit price is entered on the order item).
+
+**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders. It adds no business rules of its own.
 
 ## 2. Business requirements
 

@@ -1,0 +1,12 @@
+{
+  "name": "salesforce-oms",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Order Management System on Salesforce",
+  "scripts": {
+    "test:unit": "sfdx-lwc-jest"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "^8.0.2"
+  }
+}
