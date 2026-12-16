@@ -1,5 +1,5 @@
 <template>
-    <div class="slds-grid slds-gutters_x-small slds-wrap slds-border_bottom slds-p-vertical_x-small">
+    <div class="slds-grid slds-gutters_x-small slds-wrap slds-border_bottom slds-var-p-vertical_x-small">
         <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12">
             <lightning-combobox
                 label="Product"
@@ -57,7 +57,7 @@
         </div>
         <div class="slds-col slds-size_5-of-6 slds-large-size_2-of-12">
             <div class="slds-form-element__label">Line Total</div>
-            <div class="slds-p-top_xx-small">
+            <div class="slds-var-p-top_xx-small">
                 <lightning-formatted-number
                     value={line.total}
                     minimum-fraction-digits="2"
@@ -66,14 +66,16 @@
                 ></lightning-formatted-number>
             </div>
         </div>
-        <div class="slds-col slds-size_1-of-6 slds-large-size_1-of-12 slds-text-align_right slds-p-top_large">
-            <lightning-button-icon
+        <div class="slds-col slds-size_1-of-6 slds-large-size_1-of-12 slds-text-align_right slds-var-p-top_large">
+            <lightning-button
+                variant="base"
                 icon-name="utility:delete"
-                alternative-text={removeLabel}
+                label="Remove"
                 title={removeLabel}
                 disabled={disabled}
                 onclick={handleRemove}
-            ></lightning-button-icon>
+                data-id="remove"
+            ></lightning-button>
         </div>
     </div>
 </template>

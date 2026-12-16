@@ -4,25 +4,25 @@
             <lightning-button label="Start New Order" onclick={handleNewOrder} disabled={isBusy}></lightning-button>
         </div>
 
-        <div class="slds-is-relative slds-p-horizontal_medium">
+        <div class="slds-is-relative slds-var-p-horizontal_medium">
             <lightning-spinner lwc:if={isBusy} alternative-text="Saving" size="small"></lightning-spinner>
 
-            <div lwc:if={errorMessage} class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+            <div lwc:if={errorMessage} class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small" role="alert">
                 <span class="error-text" data-id="error">{errorMessage}</span>
             </div>
 
-            <div lwc:if={order} class="slds-box slds-box_x-small slds-theme_shade slds-m-bottom_small" data-id="summary">
+            <div lwc:if={order} class="slds-box slds-box_x-small slds-theme_shade slds-var-m-bottom_small" data-id="summary">
                 <strong>{order.orderNumber}</strong> · {order.status}
                 <span lwc:if={hasUnsavedChanges}> · Unsaved changes</span>
                 <lightning-button
-                    class="slds-m-left_small"
+                    class="slds-var-m-left_small"
                     variant="base"
                     label="View order"
                     onclick={handleViewOrder}
                 ></lightning-button>
             </div>
 
-            <div lwc:if={needsApproval} class="slds-box slds-box_x-small slds-theme_warning slds-m-bottom_small" data-id="approval">
+            <div lwc:if={needsApproval} class="slds-box slds-box_x-small slds-theme_warning slds-var-m-bottom_small" data-id="approval">
                 This order needs Manager approval before it can be confirmed. Open the order and submit it for approval.
             </div>
 
@@ -51,7 +51,7 @@
                 </div>
             </div>
 
-            <h2 class="slds-text-heading_small slds-m-top_medium slds-m-bottom_x-small">Order lines</h2>
+            <h2 class="slds-text-heading_small slds-var-m-top_medium slds-var-m-bottom_x-small">Order lines</h2>
             <template for:each={lineRows} for:item="line">
                 <c-order-line
                     key={line.key}
@@ -63,7 +63,7 @@
                 ></c-order-line>
             </template>
             <lightning-button
-                class="slds-m-top_small"
+                class="slds-var-m-top_small"
                 label="Add Line"
                 icon-name="utility:add"
                 onclick={handleAddLine}
@@ -71,10 +71,10 @@
                 data-id="add-line"
             ></lightning-button>
 
-            <div class="slds-text-align_right slds-text-heading_medium slds-m-top_small">
+            <div class="slds-text-align_right slds-text-heading_medium slds-var-m-top_small">
                 {totalLabel}:
                 <lightning-formatted-number
-                    class="slds-m-left_x-small"
+                    class="slds-var-m-left_x-small"
                     value={total}
                     minimum-fraction-digits="2"
                     maximum-fraction-digits="2"
@@ -91,7 +91,7 @@
                 data-id="save"
             ></lightning-button>
             <lightning-button
-                class="slds-m-left_x-small"
+                class="slds-var-m-left_x-small"
                 variant="brand"
                 label="Confirm Order"
                 onclick={handleConfirm}

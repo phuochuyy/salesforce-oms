@@ -39,7 +39,7 @@ describe('c-order-line', () => {
         const element = mount();
         const onRemove = jest.fn();
         element.addEventListener('lineremove', onRemove);
-        element.shadowRoot.querySelector('lightning-button-icon').click();
+        element.shadowRoot.querySelector('[data-id="remove"]').click();
         expect(onRemove.mock.calls[0][0].detail).toEqual({ key: 7 });
     });
 });
