@@ -49,8 +49,12 @@ jobs:
         if: env.SFDX_AUTH_URL != ''
         run: |
           echo "$SFDX_AUTH_URL" > auth.txt
-          sf org login sfdx-url --sfdx-url-file auth.txt --alias ci-org
-          rm auth.txt
+          # The login message contains the org username: keep it out of the (public) log, then mask it.
+          sf org login sfdx-url --sfdx-url-file auth.txt --alias ci-org --json > login.json \
+            || { jq -r '.message' login.json; exit 1; }
+          rm auth.txt login.json
+          ORG_USERNAME="$(sf org display --target-org ci-org --json | jq -er '.result.username')"
+          echo "::add-mask::$ORG_USERNAME"
 
       - name: Validate deployment and run local tests
         if: env.SFDX_AUTH_URL != ''

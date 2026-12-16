@@ -72,4 +72,4 @@ Sales users need the `OMS_Sales` permission set to use the **New Order** tab.
 
 The access token is read from the CLI at run time and written to `postman/local.env.json`, which is git-ignored.
 
-CI: `.github/workflows/apex-tests.yml` runs ESLint and the Jest tests on every push to `main` and on pull requests. It also validates the deployment and runs all local Apex tests when the repository secret `SFDX_AUTH_URL` is set (`sf org display --verbose -o oms-dev` shows it).
+CI: `.github/workflows/apex-tests.yml` runs ESLint and the Jest tests on every push to `main` and on pull requests. It also validates the deployment and runs all local Apex tests when the repository secret `SFDX_AUTH_URL` is set (`sf org auth show-sfdx-auth-url -o oms-dev` shows it; `sf org display --verbose` hides the value).
