@@ -1,4 +1,4 @@
-# Salesforce OMS – Backend Testing
+# Salesforce OMS
 
 Back-end test project for an **Order Management System** built on Salesforce: custom objects, validation rules, Apex triggers, Flow, an Approval Process and Batch Apex, tested through Apex tests, REST/Composite/Bulk API 2.0 (Postman + newman) and SOQL reconciliation.
 
