@@ -7,6 +7,12 @@ RUN="${2:-$(date +%Y%m%d-%H%M%S)}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$ROOT/postman/local.env.json"   # git-ignored (postman/*env*.json)
 OUT="$ROOT/evidence/newman/$RUN"
+NEWMAN="$ROOT/node_modules/.bin/newman"   # version locked in package-lock.json
+
+if [[ ! -x "$NEWMAN" ]]; then
+  echo "newman is not installed. Run 'npm ci' in $ROOT first." >&2
+  exit 1
+fi
 mkdir -p "$OUT"
 
 INSTANCE_URL="$(sf org display -o "$ORG" --json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["result"]["instanceUrl"])')"
@@ -17,7 +23,7 @@ print(json.dumps({"name": "local", "values": [
     {"key": "instanceUrl", "value": os.environ["INSTANCE_URL"], "enabled": True},
     {"key": "accessToken", "value": os.environ["TOKEN"], "enabled": True}]}))' > "$ENV_FILE"
 
-npx --yes -p newman -p newman-reporter-htmlextra newman run "$ROOT/postman/OMS.postman_collection.json" \
+"$NEWMAN" run "$ROOT/postman/OMS.postman_collection.json" \
   -e "$ENV_FILE" \
   --reporters cli,json,htmlextra \
   --reporter-json-export "$OUT/newman-report.json" \

@@ -48,9 +48,10 @@ evidence/                 Apex results, newman reports, SOQL reports, debug log,
 
 ## Running it
 
-Requirements: Salesforce CLI, Node.js (for `npx newman`), Python 3, a Developer Edition org.
+Requirements: Salesforce CLI, Node.js 22 or later, Python 3, a Developer Edition org.
 
 ```bash
+npm ci                                             # newman, Jest, ESLint (locked versions)
 sf org login web -a oms-dev
 scripts/setup-org.sh oms-dev                       # deploy, permission set, approver role, seed data
 
@@ -60,10 +61,10 @@ python3 scripts/run_soql_checks.py oms-dev my-run  # SOQL checks → evidence/so
 python3 scripts/build_test_cases.py <apex-run> <newman-run> <soql-run>   # rebuild CSV + RTM
 ```
 
-Lightning Web Component unit tests run locally, without an org:
+Lightning Web Component unit tests and linting run locally, without an org:
 
 ```bash
-npm install
+npm run lint
 npm run test:unit
 ```
 
@@ -71,4 +72,4 @@ Sales users need the `OMS_Sales` permission set to use the **New Order** tab.
 
 The access token is read from the CLI at run time and written to `postman/local.env.json`, which is git-ignored.
 
-CI: `.github/workflows/apex-tests.yml` validates the deployment and runs all local Apex tests when the repository secret `SFDX_AUTH_URL` is set (`sf org display --verbose -o oms-dev` shows it).
+CI: `.github/workflows/apex-tests.yml` runs ESLint and the Jest tests on every push to `main` and on pull requests. It also validates the deployment and runs all local Apex tests when the repository secret `SFDX_AUTH_URL` is set (`sf org display --verbose -o oms-dev` shows it).

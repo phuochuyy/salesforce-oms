@@ -1,4 +1,4 @@
-name: Apex tests
+name: Tests
 
 on:
   push:
@@ -7,21 +7,39 @@ on:
   workflow_dispatch:
 
 jobs:
+  lwc:
+    name: LWC lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run test:unit
+
   validate:
+    name: Apex tests (needs an org)
     runs-on: ubuntu-latest
     env:
       SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Skip when no org is configured
         if: env.SFDX_AUTH_URL == ''
         run: echo "Secret SFDX_AUTH_URL is not set; skipping deployment validation."
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: env.SFDX_AUTH_URL != ''
         with:
-          node-version: 20
+          node-version: 26
 
       - name: Install Salesforce CLI
         if: env.SFDX_AUTH_URL != ''
