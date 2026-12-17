@@ -20,11 +20,11 @@ The system manages the order lifecycle (create → confirm → (approve) → pay
 | REQ-OMS-03 | Lifecycle: new orders start in Draft; Draft→Confirmed/Cancelled, Confirmed→Paid/Cancelled, Paid→Completed; Paid only when fully paid | Picklist `Status__c`; OMS_VR01, VR02, VR05 |
 | REQ-OMS-04 | Order total = Σ Quantity × Unit Price × (1 − Discount); Discount between 0% and 50% | Formula `Line_Total__c`; roll-up `Total_Amount__c`; OMS_VR11, VR15 |
 | REQ-OMS-05 | Stock is checked when an order is confirmed and deducted if sufficient; stock never goes negative | `OrderTrigger` → `InventoryService.reserve/apply`; OMS_VR21, VR22 |
-| REQ-OMS-06 | Cancelling a Confirmed order restores stock; a reason is required; orders holding stock cannot be deleted | `InventoryService.apply`; OMS_VR06; `OrderTriggerHandler.beforeDelete` |
+| REQ-OMS-06 | Cancelling a Confirmed order restores stock; a reason is required and received money must be refunded first; orders holding stock or with payment history cannot be deleted | `InventoryService.apply`; OMS_VR06, VR09; `OrderTriggerHandler.beforeDelete` |
 | REQ-OMS-07 | Orders above 50,000,000 need Manager approval before Confirm; a total change after approval requires a new approval | Formula `Requires_Approval__c`; Approval Process `High_Value_Order_Approval`; OMS_VR04; trigger reset |
 | REQ-OMS-08 | Completed orders are locked; items can only be added, changed or deleted while the order is Draft | OMS_VR03, VR13; `OrderItemTrigger` |
 | REQ-OMS-09 | Draft orders expire 7 days after the order date and are cancelled automatically | Flow `OMS_Order_Set_Draft_Expiry`; `ExpireDraftOrdersBatch` + `ExpireDraftOrdersScheduler` |
-| REQ-OMS-10 | Payments only for Confirmed orders; Amount > 0; Paid Amount = Σ Success payments; a retried gateway transaction creates no duplicate | Master-Detail `Payment__c`; filtered roll-up `Paid_Amount__c`; unique External ID `Transaction_Id__c`; OMS_VR31, VR32 |
+| REQ-OMS-10 | Payments only for Confirmed orders; Amount > 0; Paid Amount = Σ Success payments; a retried gateway transaction creates no duplicate; a Success payment can only be refunded, never edited or deleted | Master-Detail `Payment__c`; filtered roll-up `Paid_Amount__c`; unique External ID `Transaction_Id__c`; OMS_VR31 to VR35; `PaymentTrigger` |
 | REQ-OMS-11 | Orders can be created and updated in bulk over the API (REST, Composite, Bulk API 2.0) | Bulkified triggers (fixed SOQL/DML per transaction) |
 | REQ-OMS-12 | Re-processing the same transaction never deducts or restores stock twice | Idempotency flag `Inventory_Applied__c`, changed only by `InventoryService` |
 
@@ -40,7 +40,7 @@ stateDiagram-v2
     Draft --> Confirmed: Enough stock → deduct
     Draft --> Cancelled: Manual cancel / batch cancels expired Draft
     Confirmed --> Paid: Paid Amount ≥ Total Amount
-    Confirmed --> Cancelled: Cancel → restock
+    Confirmed --> Cancelled: Payments refunded → cancel → restock
     Paid --> Completed
     Completed --> [*]
     Cancelled --> [*]
@@ -126,6 +126,7 @@ Every error message starts with a code such as `[OMS-VR04]`, so tests at every l
 | VR06 | Order__c | Cancelling without a Cancel Reason | 06 |
 | VR07 | Order__c | A Contact of another Account | 01 |
 | VR08 | Order__c | Confirming an order without items | 02 |
+| VR09 | Order__c | Cancelling while Paid Amount > 0 | 06 |
 | VR11 | Order_Item__c | Discount < 0% or > 50% | 04 |
 | VR12 | Order_Item__c | Quantity ≤ 0 | 02 |
 | VR13 | Order_Item__c | Adding/editing items when the order is not Draft | 08 |
@@ -135,10 +136,17 @@ Every error message starts with a code such as `[OMS-VR04]`, so tests at every l
 | VR22 | Inventory__c | Missing Product | 05 |
 | VR31 | Payment__c | Amount ≤ 0 | 10 |
 | VR32 | Payment__c | A payment for an order that is not Confirmed | 10 |
+| VR33 | Payment__c | Changing the amount or status of a Success/Refunded payment, except Success → Refunded | 10 |
+| VR34 | Payment__c | Refunding a payment that is not Success | 10 |
+| VR35 | Payment__c | Refunding a payment of a Paid or Completed order | 10 |
 | TR01 | Order__c (trigger) | Confirming without enough stock (message lists `need X, available Y` per product) | 05 |
 | TR02 | Order_Item__c (trigger) | Deleting items of an order that is not Draft | 08 |
 | TR03 | Order__c (trigger) | Deleting an order that is not Draft or Cancelled (fix for DEF-OMS-001) | 06 |
 | TR04 | Product2 (trigger) | Deleting a Product used by order items or stock rows (fix for DEF-OMS-002) | 02 |
+| TR05 | Payment__c (trigger) | Deleting a Success or Refunded payment | 10 |
+| TR06 | Order__c (trigger) | Deleting an order that has Success or Refunded payments | 06 |
+
+**Refunds:** setting a payment to Refunded records that the money was returned; it does not call a payment gateway. Only full refunds of a payment are supported, and returns of Paid or Completed orders are out of scope. A payment that succeeds after its order was cancelled is still recorded; SOQL check C10 lists such orders so they can be refunded.
 
 ## 6. Platform behaviours checked during testing
 

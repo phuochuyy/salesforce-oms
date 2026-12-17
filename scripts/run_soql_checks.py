@@ -80,6 +80,7 @@ CHECKS = [
     ("C07", lambda: expect_empty("C07-payments-on-wrong-status.soql")),
     ("C08", lambda: expect_empty("C08-expired-drafts.soql")),
     ("C09", c09),
+    ("C10", lambda: expect_empty("C10-cancelled-with-money.soql")),
 ]
 
 lines = [f"# SOQL reconciliation – {RUN}", "", f"Org alias: `{ORG}`", "",

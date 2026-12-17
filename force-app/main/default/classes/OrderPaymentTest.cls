@@ -122,4 +122,109 @@ private class OrderPaymentTest {
         String err = OmsTestDataFactory.updateError(o);
         Assert.isTrue(err != null && err.contains('[OMS-VR02]'), err);
     }
+
+    // ---------- refunds
+
+    static Order__c cancelled(Order__c o) {
+        o.Status__c = 'Cancelled';
+        o.Cancel_Reason__c = 'Customer changed their mind';
+        return o;
+    }
+
+    static void assertBlocked(String error, String code) {
+        Assert.isTrue(error != null && error.contains(code), code + ' expected, got: ' + error);
+    }
+
+    static String deleteError(SObject record) {
+        Database.DeleteResult r = Database.delete(record, false);
+        return r.isSuccess() ? null : r.getErrors()[0].getMessage();
+    }
+
+    @IsTest
+    static void cancelIsBlockedUntilEveryPaymentIsRefunded() {
+        Order__c o = order();
+        List<Payment__c> payments = new List<Payment__c>{
+            pay(o.Id, 500, 'Success', 'TX-1'), pay(o.Id, 300, 'Success', 'TX-2'), pay(o.Id, 100, 'Failed', 'TX-3')
+        };
+        insert payments;
+        assertBlocked(OmsTestDataFactory.updateError(cancelled(o)), '[OMS-VR09]');
+
+        payments[0].Status__c = 'Refunded';
+        update payments[0];
+        assertBlocked(OmsTestDataFactory.updateError(cancelled(o)), '[OMS-VR09]');
+        Id stockId = [SELECT Id FROM Inventory__c LIMIT 1].Id;
+        Assert.areEqual(98, OmsTestDataFactory.stockOf(stockId), 'A blocked cancel must not restock');
+
+        payments[1].Status__c = 'Refunded';
+        update payments[1];
+        Assert.areEqual(0, OmsTestDataFactory.reload(o.Id).Paid_Amount__c);
+        Assert.isNull(OmsTestDataFactory.updateError(cancelled(o)));
+        Assert.areEqual(100, OmsTestDataFactory.stockOf(stockId), 'Cancelling returns the stock');
+    }
+
+    @IsTest
+    static void settledPaymentCannotBeChanged() {
+        Payment__c p = pay(order().Id, 500, 'Success', 'TX-1');
+        insert p;
+        assertBlocked(OmsTestDataFactory.updateError(new Payment__c(Id = p.Id, Amount__c = 1)), '[OMS-VR33]');
+        assertBlocked(OmsTestDataFactory.updateError(new Payment__c(Id = p.Id, Status__c = 'Failed')), '[OMS-VR33]');
+
+        update new Payment__c(Id = p.Id, Status__c = 'Refunded');
+        assertBlocked(OmsTestDataFactory.updateError(new Payment__c(Id = p.Id, Status__c = 'Success')), '[OMS-VR33]');
+        // A gateway retry that repeats the same values is still accepted.
+        Assert.isNull(OmsTestDataFactory.updateError(new Payment__c(Id = p.Id, Amount__c = 500, Status__c = 'Refunded')));
+    }
+
+    @IsTest
+    static void onlySuccessPaymentsCanBeRefunded() {
+        Id oid = order().Id;
+        assertBlocked(OmsTestDataFactory.insertError(pay(oid, 100, 'Refunded', 'TX-1')), '[OMS-VR34]');
+        Payment__c pending = pay(oid, 100, 'Pending', 'TX-2');
+        insert pending;
+        pending.Status__c = 'Refunded';
+        assertBlocked(OmsTestDataFactory.updateError(pending), '[OMS-VR34]');
+    }
+
+    @IsTest
+    static void paidOrderCannotBeRefunded() {
+        Order__c o = order();
+        Payment__c p = pay(o.Id, 2000, 'Success', 'TX-1');
+        insert p;
+        o.Status__c = 'Paid';
+        update o;
+        p.Status__c = 'Refunded';
+        assertBlocked(OmsTestDataFactory.updateError(p), '[OMS-VR35]');
+    }
+
+    @IsTest
+    static void paymentArrivingAfterCancelCanBeRecordedAndRefunded() {
+        Order__c o = order();
+        Payment__c late = pay(o.Id, 400, 'Pending', 'TX-1');
+        insert late;
+        update cancelled(o);
+
+        late.Status__c = 'Success';
+        update late;
+        Assert.areEqual(400, OmsTestDataFactory.reload(o.Id).Paid_Amount__c);
+        late.Status__c = 'Refunded';
+        update late;
+        Assert.areEqual(0, OmsTestDataFactory.reload(o.Id).Paid_Amount__c);
+    }
+
+    @IsTest
+    static void settledPaymentsAndTheirOrderCannotBeDeleted() {
+        Order__c o = order();
+        Payment__c settled = pay(o.Id, 500, 'Success', 'TX-1');
+        Payment__c failed = pay(o.Id, 500, 'Failed', 'TX-2');
+        insert new List<Payment__c>{ settled, failed };
+
+        assertBlocked(deleteError(settled), '[OMS-TR05]');
+        Assert.isNull(deleteError(failed));
+
+        settled.Status__c = 'Refunded';
+        update settled;
+        update cancelled(o);
+        assertBlocked(deleteError(settled), '[OMS-TR05]');
+        assertBlocked(deleteError(o), '[OMS-TR06]');
+    }
 }

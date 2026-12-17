@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR35_No_Refund_After_Paid</fullName>
+    <active>true</active>
+    <description>REQ-OMS-10</description>
+    <errorConditionFormula>AND(
+  ISCHANGED(Status__c),
+  ISPICKVAL(Status__c, 'Refunded'),
+  OR(ISPICKVAL(Order__r.Status__c, 'Paid'), ISPICKVAL(Order__r.Status__c, 'Completed'))
+)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR35] Payments of a Paid or Completed order cannot be refunded.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR33_Settled_Payment_Locked</fullName>
+    <active>true</active>
+    <description>REQ-OMS-10</description>
+    <errorConditionFormula>AND(
+  NOT(ISNEW()),
+  OR(ISPICKVAL(PRIORVALUE(Status__c), 'Success'), ISPICKVAL(PRIORVALUE(Status__c), 'Refunded')),
+  OR(
+    ISCHANGED(Amount__c),
+    AND(
+      ISCHANGED(Status__c),
+      NOT(AND(ISPICKVAL(PRIORVALUE(Status__c), 'Success'), ISPICKVAL(Status__c, 'Refunded')))
+    )
+  )
+)</errorConditionFormula>
+    <errorMessage>[OMS-VR33] A Success or Refunded payment cannot be changed. The only allowed change is Success → Refunded.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,2 @@
+-- C10 Cancelled orders that still hold money (a payment succeeded after the cancel) and need a refund. Expected: 0 rows.
+SELECT Id, Name, Paid_Amount__c FROM Order__c WHERE Status__c = 'Cancelled' AND Paid_Amount__c > 0

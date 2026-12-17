@@ -13,7 +13,7 @@ Reports: [Test Summary](docs/05-test-summary.md) · [Defects](docs/04-defects.md
 
 ## What the system does
 
-Sales orders move Draft → Confirmed → Paid → Completed (or Cancelled). Confirming checks and deducts stock for the whole batch; cancelling restores it; an idempotency flag keeps retries from moving stock twice. Orders above 50,000,000 need Manager approval. Expired Drafts are cancelled by a scheduled batch. Payments roll up into the order, and gateway retries are de-duplicated by an External ID.
+Sales orders move Draft → Confirmed → Paid → Completed (or Cancelled). Confirming checks and deducts stock for the whole batch; cancelling restores it, once any received money has been refunded; an idempotency flag keeps retries from moving stock twice. Orders above 50,000,000 need Manager approval. Expired Drafts are cancelled by a scheduled batch. Payments roll up into the order, and gateway retries are de-duplicated by an External ID.
 
 ```
 Account 1─* Order__c 1─* Order_Item__c *─1 Product2 1─* Inventory__c
@@ -24,7 +24,7 @@ Account 1─* Order__c 1─* Order_Item__c *─1 Product2 1─* Inventory__c
 
 | Area | Examples |
 |---|---|
-| Validation rules | 17 rules, positive/negative and boundary values (discount 50% vs 50.01%, total 50,000,000 vs 50,000,000.01) |
+| Validation rules | 21 rules, positive/negative and boundary values (discount 50% vs 50.01%, total 50,000,000 vs 50,000,000.01) |
 | Apex trigger & class | Stock reservation across a batch, restock on cancel, idempotency, delete protection |
 | Order of execution | Debug log of Flow → before trigger → validation → after trigger → parent roll-up |
 | Transactions | Savepoint rollback, `allOrNone` in Apex and Composite API, partial success |

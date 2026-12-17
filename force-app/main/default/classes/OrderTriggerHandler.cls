@@ -8,6 +8,8 @@ public with sharing class OrderTriggerHandler {
     public static final String STATUS_DRAFT = 'Draft';
     public static final String STATUS_CONFIRMED = 'Confirmed';
     public static final String STATUS_CANCELLED = 'Cancelled';
+    /** Payments that moved money; they must stay on record. */
+    public static final Set<String> SETTLED_PAYMENT_STATUSES = new Set<String>{ 'Success', 'Refunded' };
     /** Must match the Requires_Approval__c formula. Formula fields are not recalculated in Trigger.new. */
     public static final Decimal APPROVAL_THRESHOLD = 50000000;
 
@@ -49,11 +51,21 @@ public with sharing class OrderTriggerHandler {
     /**
      * DEF-OMS-001: deleting a Confirmed order cascade-deleted its items without restocking,
      * so the deducted units were lost. Only Draft and Cancelled orders hold no stock and may be deleted.
+     * Orders with settled payments stay as well: the cascade delete does not fire PaymentTrigger.
      */
     public static void beforeDelete(List<Order__c> oldList) {
+        Set<Id> ordersWithMoney = new Set<Id>();
+        for (Payment__c p : [
+            SELECT Order__c FROM Payment__c
+            WHERE Order__c IN :oldList AND Status__c IN :SETTLED_PAYMENT_STATUSES
+        ]) {
+            ordersWithMoney.add(p.Order__c);
+        }
         for (Order__c o : oldList) {
             if (o.Status__c != STATUS_DRAFT && o.Status__c != STATUS_CANCELLED) {
                 o.addError('[OMS-TR03] Only Draft or Cancelled orders can be deleted. Cancel the order first.');
+            } else if (ordersWithMoney.contains(o.Id)) {
+                o.addError('[OMS-TR06] Orders with Success or Refunded payments cannot be deleted.');
             }
         }
     }

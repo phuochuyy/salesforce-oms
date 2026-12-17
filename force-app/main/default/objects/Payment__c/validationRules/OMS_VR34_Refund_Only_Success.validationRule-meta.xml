@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR34_Refund_Only_Success</fullName>
+    <active>true</active>
+    <description>REQ-OMS-10</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(Status__c, 'Refunded'),
+  OR(
+    ISNEW(),
+    AND(ISCHANGED(Status__c), NOT(ISPICKVAL(PRIORVALUE(Status__c), 'Success')))
+  )
+)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR34] Only a Success payment can be refunded.</errorMessage>
+</ValidationRule>

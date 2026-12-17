@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR09_Refund_Before_Cancel</fullName>
+    <active>true</active>
+    <description>REQ-OMS-06</description>
+    <errorConditionFormula>AND(ISCHANGED(Status__c), ISPICKVAL(Status__c, 'Cancelled'), Paid_Amount__c &gt; 0)</errorConditionFormula>
+    <errorDisplayField>Status__c</errorDisplayField>
+    <errorMessage>[OMS-VR09] This order has received money. Refund its successful payments before cancelling it.</errorMessage>
+</ValidationRule>
