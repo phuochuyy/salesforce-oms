@@ -9,7 +9,7 @@ The system manages the order lifecycle (create → confirm → (approve) → pay
 
 **Out of scope:** shipping, multi-currency, tax, the standard Price Book (unit price is entered on the order item).
 
-**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders, and submits high-value orders for approval. The **Cancel Order** button on the order page (LWC `cancelOrder`, Apex `OrderCancelController`) refunds received payments and cancels the order in one transaction. Neither adds business rules of its own.
+**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders, and submits high-value orders for approval. The **Cancel Order** button on the order page (LWC `cancelOrder`, Apex `OrderCancelController`) refunds received payments and cancels the order in one transaction. Neither adds business rules of its own. The **OMS** Lightning app groups these screens with the order, payment, stock, product and account tabs, and adds list views for the daily work (pending approval, awaiting payment, drafts about to expire, low stock).
 
 ## 2. Business requirements
 

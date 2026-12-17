@@ -68,7 +68,7 @@ npm run lint
 npm run test:unit
 ```
 
-Sales users need the `OMS_Sales` permission set to use the **New Order** tab and the **Cancel Order** button. Cancelling an order that has received money also needs edit access to payments (`OMS_Admin`).
+Open the **OMS** app from the App Launcher. Sales users need the `OMS_Sales` permission set to see it and to use the **New Order** tab and the **Cancel Order** button. Cancelling an order that has received money also needs edit access to payments (`OMS_Admin`).
 
 The access token is read from the CLI at run time and written to `postman/local.env.json`, which is git-ignored.
 
