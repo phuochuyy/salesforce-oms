@@ -9,7 +9,7 @@ The system manages the order lifecycle (create → confirm → (approve) → pay
 
 **Out of scope:** shipping, multi-currency, tax, the standard Price Book (unit price is entered on the order item).
 
-**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders, and submits high-value orders for approval. It adds no business rules of its own.
+**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders, and submits high-value orders for approval. The **Cancel Order** button on the order page (LWC `cancelOrder`, Apex `OrderCancelController`) refunds received payments and cancels the order in one transaction. Neither adds business rules of its own.
 
 ## 2. Business requirements
 

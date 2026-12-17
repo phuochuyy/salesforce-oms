@@ -1,0 +1,69 @@
+<template>
+    <lightning-quick-action-panel header="Cancel Order">
+        <lightning-spinner lwc:if={isBusy} alternative-text="Working" size="small"></lightning-spinner>
+
+        <div lwc:if={errorMessage} class="slds-text-color_error slds-var-m-bottom_small" role="alert" data-id="error">
+            {errorMessage}
+        </div>
+
+        <p lwc:if={showNotAllowed} data-id="not-allowed">
+            Order {info.orderNumber} is {info.status}. Only Draft or Confirmed orders can be cancelled.
+        </p>
+
+        <p lwc:if={showRefundBlocked} data-id="refund-blocked">
+            This order has received
+            <lightning-formatted-number value={info.paidAmount} minimum-fraction-digits="2"></lightning-formatted-number>.
+            You do not have permission to refund payments. Ask an administrator to cancel it.
+        </p>
+
+        <template lwc:if={showForm}>
+            <div lwc:if={hasReceivedMoney} class="slds-var-m-bottom_medium" data-id="payments">
+                <p class="slds-var-m-bottom_x-small">
+                    Cancelling marks these payments as refunded. Return the money to the customer separately.
+                </p>
+                <ul class="slds-has-dividers_bottom-space">
+                    <template for:each={info.payments} for:item="payment">
+                        <li key={payment.paymentId} class="slds-item slds-grid slds-grid_align-spread">
+                            <span>{payment.name} {payment.method}</span>
+                            <lightning-formatted-number
+                                value={payment.amount}
+                                minimum-fraction-digits="2"
+                            ></lightning-formatted-number>
+                        </li>
+                    </template>
+                </ul>
+                <p class="slds-text-align_right slds-text-title_bold slds-var-m-top_x-small">
+                    Total to refund:
+                    <lightning-formatted-number
+                        class="slds-var-m-left_xx-small"
+                        value={info.paidAmount}
+                        minimum-fraction-digits="2"
+                        data-id="refund-total"
+                    ></lightning-formatted-number>
+                </p>
+            </div>
+            <lightning-textarea
+                label="Cancel Reason"
+                value={reason}
+                max-length="255"
+                required
+                disabled={isBusy}
+                onchange={handleReasonChange}
+                data-id="reason"
+            ></lightning-textarea>
+        </template>
+
+        <div slot="footer">
+            <lightning-button label="Close" onclick={handleClose} disabled={isBusy}></lightning-button>
+            <lightning-button
+                lwc:if={showForm}
+                class="slds-var-m-left_x-small"
+                variant="destructive"
+                label={submitLabel}
+                onclick={handleSubmit}
+                disabled={isSubmitDisabled}
+                data-id="submit"
+            ></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

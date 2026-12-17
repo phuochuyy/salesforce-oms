@@ -163,7 +163,7 @@ private class OrderControllerTest {
 
     @IsTest
     static void salesUserSubmitsAndConfirmsAfterApproval() {
-        User sales = createSalesUser();
+        User sales = OmsTestDataFactory.createSalesUser();
         Id accId = accountId();
         List<OrderController.LineInput> lines = new List<OrderController.LineInput>{ line('C-LAP', 2, 30000000, 0) };
         OrderController.OrderSummary order;
@@ -205,7 +205,7 @@ private class OrderControllerTest {
 
     @IsTest
     static void salesUserConfirmsWithoutEditAccessToStock() {
-        User sales = createSalesUser();
+        User sales = OmsTestDataFactory.createSalesUser();
         Id accId = accountId();
         List<OrderController.LineInput> lines = new List<OrderController.LineInput>{ line('C-LAP', 5, 1000, 10) };
 
@@ -222,7 +222,7 @@ private class OrderControllerTest {
 
     @IsTest
     static void userWithoutPermissionSetIsBlocked() {
-        User other = createUser();
+        User other = OmsTestDataFactory.createUser();
         Id accId = accountId();
         List<OrderController.LineInput> lines = new List<OrderController.LineInput>{ line('C-LAP', 1, 1000, 0) };
 
@@ -236,25 +236,5 @@ private class OrderControllerTest {
         }
         Assert.isTrue(blocked, 'A user without access to Order__c must not create orders');
         Assert.areEqual(0, [SELECT COUNT() FROM Order__c]);
-    }
-
-    static User createSalesUser() {
-        User sales = createUser();
-        insert new PermissionSetAssignment(
-            AssigneeId = sales.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'OMS_Sales'].Id
-        );
-        return sales;
-    }
-
-    static User createUser() {
-        String unique = 'oms' + Crypto.getRandomLong() + '@example.invalid';
-        User u = new User(
-            ProfileId = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce'].Id,
-            LastName = 'Sales', Alias = 'omssales', Email = unique, Username = unique,
-            TimeZoneSidKey = 'GMT', LocaleSidKey = 'en_US', LanguageLocaleKey = 'en_US', EmailEncodingKey = 'UTF-8'
-        );
-        insert u;
-        return u;
     }
 }

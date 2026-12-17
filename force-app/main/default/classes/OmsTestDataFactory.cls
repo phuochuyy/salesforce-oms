@@ -94,4 +94,26 @@ public class OmsTestDataFactory {
         Database.SaveResult r = Database.insert(record, false);
         return r.isSuccess() ? null : r.getErrors()[0].getMessage();
     }
+
+    /** User with only the OMS_Sales permission set. */
+    public static User createSalesUser() {
+        User sales = createUser();
+        insert new PermissionSetAssignment(
+            AssigneeId = sales.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'OMS_Sales'].Id
+        );
+        return sales;
+    }
+
+    /** User without any access to the OMS objects. */
+    public static User createUser() {
+        String unique = 'oms' + Crypto.getRandomLong() + '@example.invalid';
+        User u = new User(
+            ProfileId = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce'].Id,
+            LastName = 'Sales', Alias = 'omssales', Email = unique, Username = unique,
+            TimeZoneSidKey = 'GMT', LocaleSidKey = 'en_US', LanguageLocaleKey = 'en_US', EmailEncodingKey = 'UTF-8'
+        );
+        insert u;
+        return u;
+    }
 }

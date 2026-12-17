@@ -8,8 +8,10 @@ public with sharing class OrderTriggerHandler {
     public static final String STATUS_DRAFT = 'Draft';
     public static final String STATUS_CONFIRMED = 'Confirmed';
     public static final String STATUS_CANCELLED = 'Cancelled';
+    public static final String PAYMENT_SUCCESS = 'Success';
+    public static final String PAYMENT_REFUNDED = 'Refunded';
     /** Payments that moved money; they must stay on record. */
-    public static final Set<String> SETTLED_PAYMENT_STATUSES = new Set<String>{ 'Success', 'Refunded' };
+    public static final Set<String> SETTLED_PAYMENT_STATUSES = new Set<String>{ PAYMENT_SUCCESS, PAYMENT_REFUNDED };
     /** Must match the Requires_Approval__c formula. Formula fields are not recalculated in Trigger.new. */
     public static final Decimal APPROVAL_THRESHOLD = 50000000;
 
