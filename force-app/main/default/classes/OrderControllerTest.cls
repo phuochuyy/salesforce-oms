@@ -151,12 +151,61 @@ private class OrderControllerTest {
     }
 
     @IsTest
+    static void negativePriceIsRejected() {
+        String error = saveError(null, accountId(),
+            new List<OrderController.LineInput>{ line('C-LAP', 1, -0.01, 0) });
+        Assert.isTrue(error != null && error.contains('[OMS-VR15]'), error);
+
+        OrderController.OrderSummary free = OrderController.saveDraft(null, accountId(), null,
+            new List<OrderController.LineInput>{ line('C-LAP', 1, 0, 0) });
+        Assert.areEqual(0, free.totalAmount, 'A free item is allowed');
+    }
+
+    @IsTest
+    static void salesUserSubmitsAndConfirmsAfterApproval() {
+        User sales = createSalesUser();
+        Id accId = accountId();
+        List<OrderController.LineInput> lines = new List<OrderController.LineInput>{ line('C-LAP', 2, 30000000, 0) };
+        OrderController.OrderSummary order;
+
+        System.runAs(sales) {
+            order = OrderController.saveDraft(null, accId, null, lines);
+            Assert.areEqual('Not Submitted', order.approvalStatus);
+            order = OrderController.submitForApproval(order.orderId);
+            Assert.areEqual('Pending', order.approvalStatus);
+            Assert.isNotNull(saveError(order.orderId, accId, lines), 'A pending order is locked for sales');
+        }
+
+        Approval.ProcessWorkitemRequest decision = new Approval.ProcessWorkitemRequest();
+        decision.setWorkitemId([
+            SELECT Id FROM ProcessInstanceWorkitem WHERE ProcessInstance.TargetObjectId = :order.orderId
+        ].Id);
+        decision.setAction('Approve');
+        Approval.process(decision);
+
+        System.runAs(sales) {
+            Assert.areEqual('Approved', OrderController.getOrder(order.orderId).approvalStatus);
+            Assert.areEqual('Confirmed', OrderController.confirmOrder(order.orderId).status);
+        }
+    }
+
+    @IsTest
+    static void lowValueOrderCannotBeSubmitted() {
+        OrderController.OrderSummary draft = OrderController.saveDraft(null, accountId(), null,
+            new List<OrderController.LineInput>{ line('C-LAP', 1, 1000, 0) });
+        Boolean rejected = false;
+        try {
+            OrderController.submitForApproval(draft.orderId);
+        } catch (AuraHandledException e) {
+            rejected = true;
+        }
+        Assert.isTrue(rejected, 'Only orders above the threshold enter the approval process');
+        Assert.areEqual('Not Submitted', OmsTestDataFactory.reload(draft.orderId).Approval_Status__c);
+    }
+
+    @IsTest
     static void salesUserConfirmsWithoutEditAccessToStock() {
-        User sales = createUser();
-        insert new PermissionSetAssignment(
-            AssigneeId = sales.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'OMS_Sales'].Id
-        );
+        User sales = createSalesUser();
         Id accId = accountId();
         List<OrderController.LineInput> lines = new List<OrderController.LineInput>{ line('C-LAP', 5, 1000, 10) };
 
@@ -187,6 +236,15 @@ private class OrderControllerTest {
         }
         Assert.isTrue(blocked, 'A user without access to Order__c must not create orders');
         Assert.areEqual(0, [SELECT COUNT() FROM Order__c]);
+    }
+
+    static User createSalesUser() {
+        User sales = createUser();
+        insert new PermissionSetAssignment(
+            AssigneeId = sales.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'OMS_Sales'].Id
+        );
+        return sales;
     }
 
     static User createUser() {

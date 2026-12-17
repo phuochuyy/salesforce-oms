@@ -5,9 +5,14 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getProducts from '@salesforce/apex/OrderController.getProducts';
 import saveDraft from '@salesforce/apex/OrderController.saveDraft';
 import confirmOrder from '@salesforce/apex/OrderController.confirmOrder';
+import submitForApproval from '@salesforce/apex/OrderController.submitForApproval';
+import getOrder from '@salesforce/apex/OrderController.getOrder';
 import { demandByProduct, lineTotal, orderTotal } from './orderMath';
 
-const STATUS_CONFIRMED = 'Confirmed';
+const STATUS_DRAFT = 'Draft';
+const APPROVAL_PENDING = 'Pending';
+const APPROVAL_APPROVED = 'Approved';
+const APPROVAL_REJECTED = 'Rejected';
 
 export default class OrderCreator extends NavigationMixin(LightningElement) {
     accountId = null;
@@ -58,7 +63,7 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
                 total: lineTotal(line),
                 available,
                 // Once confirmed, the stock shown no longer includes this order's units.
-                hasShortage: !this.isConfirmed && available !== undefined && demand.get(line.productId) > available
+                hasShortage: !this.isClosed && available !== undefined && demand.get(line.productId) > available
             };
         });
     }
@@ -71,12 +76,17 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
         return this.order && !this.hasUnsavedChanges ? 'Order total' : 'Estimated total';
     }
 
-    get isConfirmed() {
-        return this.order?.status === STATUS_CONFIRMED;
+    /** The order left Draft (confirmed here, or changed elsewhere), so it can no longer be edited. */
+    get isClosed() {
+        return Boolean(this.order) && this.order.status !== STATUS_DRAFT;
+    }
+
+    get isPendingApproval() {
+        return this.needsApproval && this.order.approvalStatus === APPROVAL_PENDING;
     }
 
     get isLocked() {
-        return this.isBusy || this.isConfirmed;
+        return this.isBusy || this.isClosed || this.isPendingApproval;
     }
 
     get isContactDisabled() {
@@ -84,7 +94,21 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
     }
 
     get needsApproval() {
-        return Boolean(this.order?.requiresApproval) && !this.hasUnsavedChanges && !this.isConfirmed;
+        return (
+            Boolean(this.order?.requiresApproval) &&
+            this.order.approvalStatus !== APPROVAL_APPROVED &&
+            !this.hasUnsavedChanges &&
+            !this.isClosed
+        );
+    }
+
+    get approvalMessage() {
+        if (this.isPendingApproval) {
+            return 'Waiting for Manager approval. The order is locked until a decision is made.';
+        }
+        return this.order.approvalStatus === APPROVAL_REJECTED
+            ? 'A Manager rejected this order. Change it, or submit it again.'
+            : 'This order needs Manager approval before it can be confirmed.';
     }
 
     get isSaveDisabled() {
@@ -177,6 +201,25 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
         });
         // Stock may have changed either way: deducted by this order, or taken by someone else.
         refreshApex(this.wiredProducts);
+    }
+
+    async handleSubmitForApproval() {
+        if (this.isBusy) {
+            return;
+        }
+        await this.run(async () => {
+            this.order = await submitForApproval({ orderId: this.order.orderId });
+            this.showSuccess(`Order ${this.order.orderNumber} submitted for approval`);
+        });
+    }
+
+    async handleRefreshStatus() {
+        if (this.isBusy) {
+            return;
+        }
+        await this.run(async () => {
+            this.order = await getOrder({ orderId: this.order.orderId });
+        });
     }
 
     /** Runs one server call at a time, so a double click cannot create two orders. */

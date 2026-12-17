@@ -29,6 +29,7 @@ public with sharing class OrderController {
         @AuraEnabled public String status;
         @AuraEnabled public Decimal totalAmount;
         @AuraEnabled public Boolean requiresApproval;
+        @AuraEnabled public String approvalStatus;
     }
 
     /** Active products that have stock rows; a product stored in several rows is summed. */
@@ -110,9 +111,28 @@ public with sharing class OrderController {
         }
     }
 
+    /** Sends a high-value draft to the approval process; the order is locked until a manager decides. */
+    @AuraEnabled
+    public static OrderSummary submitForApproval(Id orderId) {
+        try {
+            Approval.ProcessSubmitRequest request = new Approval.ProcessSubmitRequest();
+            request.setObjectId(summarize(orderId).orderId); // fails when the user cannot see the order
+            Approval.process(request);
+            return summarize(orderId);
+        } catch (DmlException e) {
+            throw userError(describe(e, false));
+        }
+    }
+
+    /** Current state of an order, e.g. to see whether a manager has decided. Not cached on purpose. */
+    @AuraEnabled
+    public static OrderSummary getOrder(Id orderId) {
+        return summarize(orderId);
+    }
+
     private static OrderSummary summarize(Id orderId) {
         Order__c order = [
-            SELECT Id, Name, Status__c, Total_Amount__c, Requires_Approval__c
+            SELECT Id, Name, Status__c, Total_Amount__c, Requires_Approval__c, Approval_Status__c
             FROM Order__c
             WHERE Id = :orderId
             WITH USER_MODE
@@ -123,6 +143,7 @@ public with sharing class OrderController {
         summary.status = order.Status__c;
         summary.totalAmount = order.Total_Amount__c;
         summary.requiresApproval = order.Requires_Approval__c;
+        summary.approvalStatus = order.Approval_Status__c;
         return summary;
     }
 

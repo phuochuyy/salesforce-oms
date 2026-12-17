@@ -24,7 +24,7 @@ Account 1─* Order__c 1─* Order_Item__c *─1 Product2 1─* Inventory__c
 
 | Area | Examples |
 |---|---|
-| Validation rules | 16 rules, positive/negative and boundary values (discount 50% vs 50.01%, total 50,000,000 vs 50,000,000.01) |
+| Validation rules | 17 rules, positive/negative and boundary values (discount 50% vs 50.01%, total 50,000,000 vs 50,000,000.01) |
 | Apex trigger & class | Stock reservation across a batch, restock on cancel, idempotency, delete protection |
 | Order of execution | Debug log of Flow → before trigger → validation → after trigger → parent roll-up |
 | Transactions | Savepoint rollback, `allOrNone` in Apex and Composite API, partial success |
@@ -53,7 +53,7 @@ Requirements: Salesforce CLI, Node.js 22 or later, Python 3, a Developer Edition
 ```bash
 npm ci                                             # newman, Jest, ESLint (locked versions)
 sf org login web -a oms-dev
-scripts/setup-org.sh oms-dev                       # deploy, permission set, approver role, seed data
+scripts/setup-org.sh oms-dev                       # deploy, permission set, approver role, daily job, seed data
 
 sf apex run test -o oms-dev --test-level RunLocalTests --code-coverage --result-format human --wait 30
 scripts/run-newman.sh oms-dev my-run               # API tests → evidence/newman/my-run/

@@ -15,4 +15,7 @@ ROLE_ID="$(sf data query -o "$ORG" -q "SELECT Id FROM UserRole WHERE DeveloperNa
   | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["result"]["records"][0]["Id"])')"
 sf data update record -o "$ORG" -s User -w "Username='$USERNAME'" -v "UserRoleId=$ROLE_ID"
 
+# Cancels expired Draft orders every day at 1 AM (time zone of the running user).
+sf apex run --file scripts/schedule-jobs.apex --target-org "$ORG"
+
 sf data import tree --plan data/seed-plan.json --target-org "$ORG"

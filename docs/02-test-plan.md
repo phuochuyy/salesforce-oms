@@ -11,7 +11,7 @@ Verify the back-end behaviour of the Order Management System on the Salesforce p
 | 1 | SOQL Testing | Data reconciliation after test runs: roll-ups vs child sums, flags vs status, orphans, expired drafts | SOQL checks |
 | 2 | Object Relationship | Lookup (Restrict / SetNull), Master-Detail cascade, required parent | Apex, API |
 | 3 | Formula & Roll-up Summary | Line total with discount, order total, item count, filtered paid amount, approval threshold boundary | Apex, API, SOQL |
-| 4 | Validation Rules | All 16 rules, positive and negative, boundary values | Apex, API, Bulk |
+| 4 | Validation Rules | All 17 rules, positive and negative, boundary values | Apex, API, Bulk |
 | 5 | Apex Trigger & Class | Stock reservation/deduction/restock, idempotency flag, delete protection | Apex, API |
 | 6 | Flow | Before-save Flow setting the Draft expiry date, incl. bulk inserts | Apex, Bulk |
 | 7 | Order of Execution | Flow → before trigger → validation → after trigger → parent roll-up; failure after reservation | Apex, debug log |

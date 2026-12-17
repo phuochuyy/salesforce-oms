@@ -9,7 +9,7 @@ The system manages the order lifecycle (create → confirm → (approve) → pay
 
 **Out of scope:** shipping, multi-currency, tax, the standard Price Book (unit price is entered on the order item).
 
-**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders. It adds no business rules of its own.
+**Custom UI:** the **New Order** tab (LWC `orderCreator`, Apex `OrderController`) creates, saves and confirms orders, and submits high-value orders for approval. It adds no business rules of its own.
 
 ## 2. Business requirements
 
@@ -18,7 +18,7 @@ The system manages the order lifecycle (create → confirm → (approve) → pay
 | REQ-OMS-01 | An Account can own many orders; the Contact (optional) must belong to that Account | Lookup `Account__c` (required, Restrict delete), `Contact__c`; OMS_VR07 |
 | REQ-OMS-02 | An order holds many items; each item has a Product and Quantity > 0; an empty order cannot be confirmed; a Product in use cannot be deleted | Master-Detail `Order_Item__c.Order__c`; OMS_VR08, VR12, VR14; `ProductTrigger` |
 | REQ-OMS-03 | Lifecycle: new orders start in Draft; Draft→Confirmed/Cancelled, Confirmed→Paid/Cancelled, Paid→Completed; Paid only when fully paid | Picklist `Status__c`; OMS_VR01, VR02, VR05 |
-| REQ-OMS-04 | Order total = Σ Quantity × Unit Price × (1 − Discount); Discount between 0% and 50% | Formula `Line_Total__c`; roll-up `Total_Amount__c`; OMS_VR11 |
+| REQ-OMS-04 | Order total = Σ Quantity × Unit Price × (1 − Discount); Discount between 0% and 50% | Formula `Line_Total__c`; roll-up `Total_Amount__c`; OMS_VR11, VR15 |
 | REQ-OMS-05 | Stock is checked when an order is confirmed and deducted if sufficient; stock never goes negative | `OrderTrigger` → `InventoryService.reserve/apply`; OMS_VR21, VR22 |
 | REQ-OMS-06 | Cancelling a Confirmed order restores stock; a reason is required; orders holding stock cannot be deleted | `InventoryService.apply`; OMS_VR06; `OrderTriggerHandler.beforeDelete` |
 | REQ-OMS-07 | Orders above 50,000,000 need Manager approval before Confirm; a total change after approval requires a new approval | Formula `Requires_Approval__c`; Approval Process `High_Value_Order_Approval`; OMS_VR04; trigger reset |
@@ -130,6 +130,7 @@ Every error message starts with a code such as `[OMS-VR04]`, so tests at every l
 | VR12 | Order_Item__c | Quantity ≤ 0 | 02 |
 | VR13 | Order_Item__c | Adding/editing items when the order is not Draft | 08 |
 | VR14 | Order_Item__c | Missing Product | 02 |
+| VR15 | Order_Item__c | Unit Price < 0 (0 is allowed for free items) | 04 |
 | VR21 | Inventory__c | Quantity On Hand < 0 | 05 |
 | VR22 | Inventory__c | Missing Product | 05 |
 | VR31 | Payment__c | Amount ≤ 0 | 10 |

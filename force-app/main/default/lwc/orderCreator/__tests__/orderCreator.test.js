@@ -4,6 +4,8 @@ import OrderCreator from 'c/orderCreator';
 import getProducts from '@salesforce/apex/OrderController.getProducts';
 import saveDraft from '@salesforce/apex/OrderController.saveDraft';
 import confirmOrder from '@salesforce/apex/OrderController.confirmOrder';
+import submitForApproval from '@salesforce/apex/OrderController.submitForApproval';
+import getOrder from '@salesforce/apex/OrderController.getOrder';
 import { lineTotal, orderTotal } from '../orderMath';
 
 jest.mock(
@@ -16,6 +18,8 @@ jest.mock(
 );
 jest.mock('@salesforce/apex/OrderController.saveDraft', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/OrderController.confirmOrder', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/OrderController.submitForApproval', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/OrderController.getOrder', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex', () => ({ refreshApex: jest.fn(() => Promise.resolve()) }), { virtual: true });
 
 const PRODUCTS = [{ productId: 'p1', name: 'Server', productCode: 'SRV', available: 3 }];
@@ -136,12 +140,35 @@ describe('c-order-creator', () => {
         expect(byId(element, 'confirm').disabled).toBe(false);
     });
 
-    it('blocks confirming an order that needs approval', async () => {
-        saveDraft.mockResolvedValue({ ...DRAFT, requiresApproval: true });
+    it('submits a high-value order, locks it while pending, and allows confirming once approved', async () => {
+        const highValue = { ...DRAFT, requiresApproval: true, approvalStatus: 'Not Submitted' };
+        saveDraft.mockResolvedValue(highValue);
+        submitForApproval.mockResolvedValue({ ...highValue, approvalStatus: 'Pending' });
+        getOrder.mockResolvedValue({ ...highValue, approvalStatus: 'Approved' });
         const element = await mountFilled();
         await save(element);
-        expect(byId(element, 'approval')).not.toBeNull();
         expect(byId(element, 'confirm').disabled).toBe(true);
+
+        byId(element, 'submit-approval').click();
+        await flush();
+        expect(submitForApproval).toHaveBeenCalledWith({ orderId: 'o1' });
+        expect(byId(element, 'submit-approval')).toBeNull();
+        expect(byId(element, 'save').disabled).toBe(true);
+        expect(orderLines(element)[0].disabled).toBe(true);
+
+        byId(element, 'refresh-status').click();
+        await flush();
+        expect(byId(element, 'approval')).toBeNull();
+        expect(byId(element, 'confirm').disabled).toBe(false);
+    });
+
+    it('lets the user change and resubmit a rejected order', async () => {
+        saveDraft.mockResolvedValue({ ...DRAFT, requiresApproval: true, approvalStatus: 'Rejected' });
+        const element = await mountFilled();
+        await save(element);
+        expect(byId(element, 'approval').textContent).toContain('rejected');
+        expect(byId(element, 'submit-approval')).not.toBeNull();
+        expect(orderLines(element)[0].disabled).toBe(false);
     });
 
     it('locks the form and refreshes stock after confirming', async () => {

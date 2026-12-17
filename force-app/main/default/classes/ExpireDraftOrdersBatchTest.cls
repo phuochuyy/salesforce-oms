@@ -83,9 +83,14 @@ private class ExpireDraftOrdersBatchTest {
 
     @IsTest
     static void tc_OMS_ASYNC_004_schedulerRegistersDailyJob() {
+        String jobName = 'Test - Expire Draft Orders';
+
         Test.startTest();
-        Id jobId = ExpireDraftOrdersScheduler.scheduleDaily();
+        Id jobId = ExpireDraftOrdersScheduler.scheduleDaily(jobName);
+        Id secondId = ExpireDraftOrdersScheduler.scheduleDaily(jobName);
         Test.stopTest();
+
+        Assert.areEqual(jobId, secondId, 'Scheduling again must keep the existing job');
 
         CronTrigger ct = [SELECT CronExpression, State FROM CronTrigger WHERE Id = :jobId];
         Assert.areEqual(ExpireDraftOrdersScheduler.DAILY_1AM, ct.CronExpression);

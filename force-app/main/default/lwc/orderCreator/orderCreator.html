@@ -13,6 +13,7 @@
 
             <div lwc:if={order} class="slds-box slds-box_x-small slds-theme_shade slds-var-m-bottom_small" data-id="summary">
                 <strong>{order.orderNumber}</strong> · {order.status}
+                <span lwc:if={order.requiresApproval}> · Approval: {order.approvalStatus}</span>
                 <span lwc:if={hasUnsavedChanges}> · Unsaved changes</span>
                 <lightning-button
                     class="slds-var-m-left_small"
@@ -23,7 +24,23 @@
             </div>
 
             <div lwc:if={needsApproval} class="slds-box slds-box_x-small slds-theme_warning slds-var-m-bottom_small" data-id="approval">
-                This order needs Manager approval before it can be confirmed. Open the order and submit it for approval.
+                {approvalMessage}
+                <lightning-button
+                    lwc:if={isPendingApproval}
+                    class="slds-var-m-left_small"
+                    label="Refresh Status"
+                    onclick={handleRefreshStatus}
+                    disabled={isBusy}
+                    data-id="refresh-status"
+                ></lightning-button>
+                <lightning-button
+                    lwc:else
+                    class="slds-var-m-left_small"
+                    label="Submit for Approval"
+                    onclick={handleSubmitForApproval}
+                    disabled={isBusy}
+                    data-id="submit-approval"
+                ></lightning-button>
             </div>
 
             <div class="slds-grid slds-gutters slds-wrap">

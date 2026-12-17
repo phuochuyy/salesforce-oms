@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OMS_VR15_Unit_Price_Not_Negative</fullName>
+    <active>true</active>
+    <description>REQ-OMS-04</description>
+    <errorConditionFormula>Unit_Price__c &lt; 0</errorConditionFormula>
+    <errorDisplayField>Unit_Price__c</errorDisplayField>
+    <errorMessage>[OMS-VR15] Unit Price cannot be negative.</errorMessage>
+</ValidationRule>
